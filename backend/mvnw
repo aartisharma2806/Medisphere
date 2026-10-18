@@ -1,0 +1,29 @@
+#!/bin/sh
+# ----------------------------------------------------------------------------
+# MediSphere Maven Wrapper for Linux/macOS
+# ----------------------------------------------------------------------------
+MAVEN_VERSION="3.9.9"
+WRAPPER_DIR="$HOME/.m2/wrapper/dists/apache-maven-$MAVEN_VERSION-bin/mvn-bin"
+MVN_CMD="$WRAPPER_DIR/apache-maven-$MAVEN_VERSION/bin/mvn"
+
+if [ -f "$MVN_CMD" ]; then
+    exec "$MVN_CMD" "$@"
+fi
+
+if command -v mvn >/dev/null 2>&1; then
+    exec mvn "$@"
+fi
+
+echo "[MediSphere Maven Wrapper] Downloading Apache Maven $MAVEN_VERSION..."
+mkdir -p "$HOME/.m2/wrapper/dists/apache-maven-$MAVEN_VERSION-bin"
+ZIP_FILE="$HOME/.m2/wrapper/dists/apache-maven-$MAVEN_VERSION-bin/apache-maven.zip"
+curl -sSL "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.zip" -o "$ZIP_FILE"
+unzip -q -o "$ZIP_FILE" -d "$WRAPPER_DIR"
+
+if [ -f "$MVN_CMD" ]; then
+    chmod +x "$MVN_CMD"
+    exec "$MVN_CMD" "$@"
+fi
+
+echo "[ERROR] Could not initialize Maven."
+exit 1
