@@ -5,7 +5,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.OffsetDateTime;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -16,7 +15,7 @@ import java.util.Map;
 @RestController
 public class RootController {
 
-    @GetMapping("/")
+    @GetMapping(value = {"/", "/api"}, produces = "application/json")
     public ResponseEntity<Map<String, Object>> root() {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("status", "ONLINE");
@@ -31,7 +30,7 @@ public class RootController {
         links.put("Doctor API", "http://localhost:8080/api/doctor/dashboard");
         links.put("Patient API", "http://localhost:8080/api/patient/dashboard");
         links.put("Laboratory API", "http://localhost:8080/api/laboratory/dashboard");
-        
+
         response.put("links", links);
         response.put("timestamp", OffsetDateTime.now());
 
@@ -41,5 +40,15 @@ public class RootController {
     @GetMapping("/api/public/status")
     public ResponseEntity<Map<String, Object>> status() {
         return root();
+    }
+
+    @GetMapping("/api/health")
+    public ResponseEntity<Map<String, Object>> health() {
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("status", "UP");
+        response.put("application", "MediSphere — Hospital Management System REST API");
+        response.put("environment", "Development");
+        response.put("timestamp", OffsetDateTime.now());
+        return ResponseEntity.ok(response);
     }
 }

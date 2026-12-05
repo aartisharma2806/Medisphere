@@ -14,6 +14,7 @@ import org.springframework.test.context.TestPropertySource;
     "spring.datasource.url=jdbc:postgresql://localhost:5432/testdb",
     "spring.datasource.username=postgres",
     "spring.datasource.password=test",
+    "spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect",
     "spring.jpa.hibernate.ddl-auto=none",
     "supabase.project.url=https://placeholder.supabase.co",
     "supabase.jwt.secret=mocksecretmocksecretmocksecretmocksecret32bytes",

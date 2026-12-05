@@ -1,0 +1,101 @@
+warning: in the working copy of 'backend/pom.xml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/config/CorsConfig.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/config/WebMvcConfig.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/controller/AdminController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/controller/AuthController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/controller/DoctorController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/controller/LaboratoryController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/controller/PatientController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/controller/RootController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/dto/UserProfileDto.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/entity/Patient.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/exception/GlobalExceptionHandler.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/repository/AppointmentRepository.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/repository/DoctorRepository.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/repository/PatientRepository.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/repository/UserRepository.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/security/SecurityConfig.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/security/SupabaseJwtAuthenticationConverter.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/security/UserPrincipal.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/service/AuthService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/service/DoctorService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/service/LaboratoryService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/service/PatientService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/medisphere/service/UserService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/resources/application.properties', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/test/java/com/medisphere/MediSphereApplicationTests.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/components/common/Navbar.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/components/common/Sidebar.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/components/forms/LoginForm.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/components/forms/RegisterForm.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/components/layout/AuthLayout.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/components/layout/DashboardLayout.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/config/apiConfig.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/config/supabaseClient.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/context/AuthContext.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/main.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/HomePage.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/admin/AdminDashboard.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/auth/LoginPage.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/doctor/DoctorDashboard.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/laboratory/LaboratoryDashboard.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/patient/PatientDashboard.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/routes/AppRoutes.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/routes/ProtectedRoute.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/services/api.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/services/authService.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/styles/components.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/styles/index.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/utils/constants.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/vite.config.js', LF will be replaced by CRLF the next time Git touches it
+ backend/pom.xml                                    |   14 [32m+[m
+ .../java/com/medisphere/config/CorsConfig.java     |   35 [32m+[m[31m-[m
+ .../java/com/medisphere/config/WebMvcConfig.java   |   31 [32m+[m[31m-[m
+ .../com/medisphere/controller/AdminController.java |  109 [32m+[m[31m-[m
+ .../com/medisphere/controller/AuthController.java  |   31 [32m+[m[31m-[m
+ .../medisphere/controller/DoctorController.java    |  197 [32m++[m[31m-[m
+ .../controller/LaboratoryController.java           |  198 [32m++[m[31m-[m
+ .../medisphere/controller/PatientController.java   |  221 [32m++[m[31m-[m
+ .../com/medisphere/controller/RootController.java  |    5 [32m+[m[31m-[m
+ .../java/com/medisphere/dto/UserProfileDto.java    |   14 [32m+[m
+ .../main/java/com/medisphere/entity/Patient.java   |   96 [32m++[m
+ .../exception/GlobalExceptionHandler.java          |  105 [32m++[m
+ .../repository/AppointmentRepository.java          |   90 [32m+[m
+ .../medisphere/repository/DoctorRepository.java    |   38 [32m+[m
+ .../medisphere/repository/PatientRepository.java   |   67 [32m+[m
+ .../com/medisphere/repository/UserRepository.java  |   11 [32m+[m
+ .../com/medisphere/security/SecurityConfig.java    |  233 [32m++[m[31m-[m
+ .../SupabaseJwtAuthenticationConverter.java        |   16 [32m+[m[31m-[m
+ .../com/medisphere/security/UserPrincipal.java     |   61 [32m+[m
+ .../java/com/medisphere/service/AuthService.java   |   54 [32m+[m[31m-[m
+ .../java/com/medisphere/service/DoctorService.java |  723 [32m+++++++[m[31m-[m
+ .../com/medisphere/service/LaboratoryService.java  |  610 [32m++++++[m[31m-[m
+ .../com/medisphere/service/PatientService.java     |  476 [32m+++++[m[31m-[m
+ .../java/com/medisphere/service/UserService.java   |    3 [32m+[m[31m-[m
+ backend/src/main/resources/application.properties  |   23 [32m+[m[31m-[m
+ .../com/medisphere/MediSphereApplicationTests.java |    1 [32m+[m
+ frontend/src/components/common/Navbar.jsx          |   17 [32m+[m[31m-[m
+ frontend/src/components/common/Sidebar.jsx         |  811 [32m++++++++[m[31m-[m
+ frontend/src/components/forms/LoginForm.jsx        |  143 [32m+[m[31m-[m
+ frontend/src/components/forms/RegisterForm.jsx     |  280 [32m+++[m[31m-[m
+ frontend/src/components/layout/AuthLayout.jsx      |   23 [32m+[m[31m-[m
+ frontend/src/components/layout/DashboardLayout.jsx |  130 [32m+[m[31m-[m
+ frontend/src/config/apiConfig.js                   |   22 [32m+[m[31m-[m
+ frontend/src/config/supabaseClient.js              |   81 [32m+[m[31m-[m
+ frontend/src/context/AuthContext.jsx               |  123 [32m+[m[31m-[m
+ frontend/src/main.jsx                              |    9 [32m+[m[31m-[m
+ frontend/src/pages/HomePage.jsx                    |   76 [32m+[m[31m-[m
+ frontend/src/pages/admin/AdminDashboard.jsx        |  575 [32m++++++[m[31m-[m
+ frontend/src/pages/auth/LoginPage.jsx              |  160 [32m+[m[31m-[m
+ frontend/src/pages/doctor/DoctorDashboard.jsx      | 1642 [32m+++++++++++++++++[m[31m-[m
+ .../src/pages/laboratory/LaboratoryDashboard.jsx   | 1755 [32m+++++++++++++++++++[m[31m-[m
+ frontend/src/pages/patient/PatientDashboard.jsx    |  900 [32m+++++++++[m[31m-[m
+ frontend/src/routes/AppRoutes.jsx                  |  483 [32m+++++[m[31m-[m
+ frontend/src/routes/ProtectedRoute.jsx             |   36 [32m+[m[31m-[m
+ frontend/src/services/api.js                       |   34 [32m+[m[31m-[m
+ frontend/src/services/authService.js               |  115 [32m+[m[31m-[m
+ frontend/src/styles/components.css                 |  341 [32m++++[m
+ frontend/src/styles/index.css                      |   10 [32m+[m
+ frontend/src/utils/constants.js                    |   35 [32m+[m[31m-[m
+ frontend/vite.config.js                            |    1 [32m+[m
+ 50 files changed, 10671 insertions(+), 593 deletions(-)

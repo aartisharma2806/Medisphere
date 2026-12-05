@@ -1,12 +1,18 @@
 package com.medisphere.service;
 
 import com.medisphere.dto.UserProfileDto;
+import com.medisphere.entity.Staff;
+import com.medisphere.entity.StaffInvitationStatus;
 import com.medisphere.entity.User;
 import com.medisphere.entity.UserRole;
+import com.medisphere.repository.StaffRepository;
 import com.medisphere.repository.UserRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.OffsetDateTime;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -16,32 +22,61 @@ import java.util.UUID;
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final StaffRepository staffRepository;
 
-    public AuthService(UserRepository userRepository) {
+    public AuthService(UserRepository userRepository, StaffRepository staffRepository) {
         this.userRepository = userRepository;
+        this.staffRepository = staffRepository;
     }
 
     /**
      * Synchronizes a user record in `public.profiles` after authentication via Supabase.
+     * Prevents privilege escalation: unprovisioned self-registrations default to UserRole.PATIENT
+     * (with UserRole.ADMIN permitted only when verified from trusted server-side metadata),
+     * never assign staff roles by email or client input, preserves existing database roles,
+     * and rejects deactivated accounts.
      */
     @Transactional
-    public UserProfileDto syncUserProfile(UUID userId, String email, String roleStr, String firstName, String lastName) {
-        UserRole role;
-        try {
-            role = (roleStr != null) ? UserRole.valueOf(roleStr.toUpperCase()) : UserRole.PATIENT;
-        } catch (IllegalArgumentException e) {
-            role = UserRole.PATIENT;
+    public UserProfileDto syncUserProfile(UUID userId, String email, String trustedRoleStr, String firstName, String lastName) {
+        String cleanEmail = (email != null && !email.isBlank()) ? email.trim().toLowerCase() : null;
+
+        Optional<User> existingOpt = userRepository.findById(userId);
+        if (existingOpt.isPresent() && Boolean.FALSE.equals(existingOpt.get().getIsActive())) {
+            throw new AccessDeniedException("Your account has been deactivated. Please contact hospital administration.");
         }
 
-        final UserRole assignedRole = role;
-        User user = userRepository.findById(userId).orElseGet(() -> {
-            User newUser = new User(userId, email, assignedRole, firstName != null ? firstName : "User", lastName != null ? lastName : "");
-            return newUser;
+        User user = existingOpt.orElseGet(() -> {
+            if (cleanEmail != null && userRepository.existsByEmail(cleanEmail)) {
+                throw new IllegalStateException("An account with email '" + cleanEmail + "' is already registered under a different user ID.");
+            }
+            UserRole assignedRole = "ADMIN".equalsIgnoreCase(trustedRoleStr != null ? trustedRoleStr.trim() : null)
+                    ? UserRole.ADMIN
+                    : UserRole.PATIENT;
+            return new User(
+                userId,
+                cleanEmail != null ? cleanEmail : email,
+                assignedRole,
+                (firstName != null && !firstName.isBlank()) ? firstName.trim() : "Patient",
+                (lastName != null && !lastName.isBlank()) ? lastName.trim() : ""
+            );
         });
 
-        user.setEmail(email);
-        if (firstName != null) user.setFirstName(firstName);
-        if (lastName != null) user.setLastName(lastName);
+        if (cleanEmail != null) {
+            user.setEmail(cleanEmail);
+        }
+        if (firstName != null && !firstName.isBlank()) {
+            user.setFirstName(firstName.trim());
+        }
+        if (lastName != null && !lastName.isBlank()) {
+            user.setLastName(lastName.trim());
+        }
+
+        // Preserve existing database role unconditionally (including ADMIN and provisioned staff roles).
+        if (user.getRole() == null) {
+            user.setRole(UserRole.PATIENT);
+        }
+
+        user.setUpdatedAt(OffsetDateTime.now());
         user = userRepository.save(user);
 
         return new UserProfileDto(
@@ -51,7 +86,8 @@ public class AuthService {
                 user.getFirstName(),
                 user.getLastName(),
                 user.getPhoneNumber(),
-                user.getAvatarUrl()
+                user.getAvatarUrl(),
+                user.getIsActive()
         );
     }
 }

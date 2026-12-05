@@ -14,14 +14,21 @@ const api = axios.create({
   timeout: 10000,
 });
 
-// Request interceptor: attach Supabase JWT token
+// Request interceptor: attach Supabase JWT token and normalize relative URLs
 api.interceptors.request.use(
   async (config) => {
+    // Prevent double /api prefixing when baseURL already ends with /api
+    if (config.url && config.url.startsWith('/api/')) {
+      config.url = config.url.substring(4);
+    }
+
     try {
-      const { data } = await supabase.auth.getSession();
-      const token = data?.session?.access_token;
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
+      if (!config.headers.Authorization) {
+        const { data } = await supabase.auth.getSession();
+        const token = data?.session?.access_token;
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
       }
     } catch (err) {
       console.warn('Could not retrieve Supabase session for API request:', err);
@@ -31,12 +38,23 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor: handle 401 Unauthorized globally
+// Response interceptor: handle 401 Unauthorized globally and redirect gracefully
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     if (error.response && error.response.status === 401) {
-      console.warn('Session expired or unauthorized request to backend API.');
+      console.warn('[MediSphere API] 401 Unauthorized: Session is missing, expired, or invalid.');
+      
+      // Prevent redirect loop if the user is already on an authentication route
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/auth/')) {
+        try {
+          await supabase.auth.signOut();
+        } catch (_) {
+          // Ignore signout cleanup errors
+        }
+        const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `/auth/login?sessionExpired=true&returnUrl=${returnUrl}`;
+      }
     }
     return Promise.reject(error);
   }

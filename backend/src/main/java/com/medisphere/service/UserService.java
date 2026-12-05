@@ -33,7 +33,8 @@ public class UserService {
                 user.getFirstName(),
                 user.getLastName(),
                 user.getPhoneNumber(),
-                user.getAvatarUrl()
+                user.getAvatarUrl(),
+                user.getIsActive()
         );
     }
 }

@@ -19,8 +19,10 @@ export const Navbar = () => {
   const getDashboardPath = () => {
     if (!role) return ROUTES.HOME;
     switch (role) {
-      case 'ADMIN': return ROUTES.ADMIN_DASHBOARD;
+      case 'ADMIN':
+      case 'RECEPTIONIST': return ROUTES.RECEPTIONIST_DASHBOARD;
       case 'DOCTOR': return ROUTES.DOCTOR_DASHBOARD;
+      case 'LABORATORY_STAFF':
       case 'LAB_STAFF': return ROUTES.LAB_DASHBOARD;
       case 'PATIENT':
       default: return ROUTES.PATIENT_DASHBOARD;
@@ -71,8 +73,8 @@ export const Navbar = () => {
                 Dashboard
               </Link>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <span className={`badge badge-${role ? role.toLowerCase() : 'patient'}`}>
-                  {ROLE_LABELS[role] || 'User'}
+                <span className={`badge badge-${role === 'ADMIN' ? 'receptionist' : (role ? role.toLowerCase() : 'patient')}`}>
+                  {role === 'ADMIN' ? 'Receptionist' : (ROLE_LABELS[role] || 'User')}
                 </span>
                 <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
                   {user?.email}
@@ -87,11 +89,12 @@ export const Navbar = () => {
               </div>
             </>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <Link to={ROUTES.LOGIN} className="btn btn-outline" style={{ padding: '0.45rem 1rem' }}>
-                Sign In
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <Link to={ROUTES.LOGIN} style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-secondary)', textDecoration: 'none', marginRight: '0.25rem' }}>
+                Sign in
               </Link>
-              <Link to={ROUTES.REGISTER} className="btn btn-primary" style={{ padding: '0.45rem 1rem' }}>
+
+              <Link to={ROUTES.REGISTER} className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', fontSize: '0.85rem' }}>
                 Register
               </Link>
             </div>

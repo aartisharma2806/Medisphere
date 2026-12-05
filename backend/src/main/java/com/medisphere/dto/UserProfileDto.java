@@ -15,11 +15,16 @@ public class UserProfileDto {
     private String lastName;
     private String phoneNumber;
     private String avatarUrl;
+    private Boolean isActive = true;
 
     public UserProfileDto() {
     }
 
     public UserProfileDto(UUID id, String email, UserRole role, String firstName, String lastName, String phoneNumber, String avatarUrl) {
+        this(id, email, role, firstName, lastName, phoneNumber, avatarUrl, true);
+    }
+
+    public UserProfileDto(UUID id, String email, UserRole role, String firstName, String lastName, String phoneNumber, String avatarUrl, Boolean isActive) {
         this.id = id;
         this.email = email;
         this.role = role;
@@ -27,6 +32,7 @@ public class UserProfileDto {
         this.lastName = lastName;
         this.phoneNumber = phoneNumber;
         this.avatarUrl = avatarUrl;
+        this.isActive = isActive != null ? isActive : true;
     }
 
     public UUID getId() {
@@ -83,5 +89,13 @@ public class UserProfileDto {
 
     public void setAvatarUrl(String avatarUrl) {
         this.avatarUrl = avatarUrl;
+    }
+
+    public Boolean getIsActive() {
+        return isActive;
+    }
+
+    public void setIsActive(Boolean isActive) {
+        this.isActive = isActive;
     }
 }

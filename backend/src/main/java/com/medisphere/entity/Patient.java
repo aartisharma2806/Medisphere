@@ -44,7 +44,103 @@ public class Patient {
     @Column(name = "known_allergies", columnDefinition = "TEXT")
     private String knownAllergies;
 
+    @Column(name = "first_name", length = 100)
+    private String firstName;
+
+    @Column(name = "last_name", length = 100)
+    private String lastName;
+
+    @Column(name = "phone_number", length = 20)
+    private String phoneNumber;
+
+    @Column(name = "contact_email", length = 255)
+    private String contactEmail;
+
     public Patient() {
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public void setLastName(String lastName) {
+        this.lastName = lastName;
+    }
+
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = phoneNumber;
+    }
+
+    public String getContactEmail() {
+        return contactEmail;
+    }
+
+    public void setContactEmail(String contactEmail) {
+        this.contactEmail = contactEmail;
+    }
+
+    /**
+     * Returns the first name from the linked user profile when present,
+     * falling back to the walk-in patient record.
+     */
+    public String getEffectiveFirstName() {
+        if (user != null && user.getFirstName() != null && !user.getFirstName().isBlank()) {
+            return user.getFirstName();
+        }
+        return firstName != null ? firstName : "";
+    }
+
+    /**
+     * Returns the last name from the linked user profile when present,
+     * falling back to the walk-in patient record.
+     */
+    public String getEffectiveLastName() {
+        if (user != null && user.getLastName() != null && !user.getLastName().isBlank()) {
+            return user.getLastName();
+        }
+        return lastName != null ? lastName : "";
+    }
+
+    /**
+     * Returns the patient's full display name across linked and walk-in records.
+     */
+    public String getEffectiveFullName() {
+        String full = (getEffectiveFirstName() + " " + getEffectiveLastName()).trim();
+        return full.isEmpty() ? "Unknown Patient" : full;
+    }
+
+    /**
+     * Returns the phone number from the linked user profile when present,
+     * falling back to the walk-in patient record.
+     */
+    public String getEffectivePhoneNumber() {
+        if (user != null && user.getPhoneNumber() != null && !user.getPhoneNumber().isBlank()) {
+            return user.getPhoneNumber();
+        }
+        return phoneNumber;
+    }
+
+    /**
+     * Returns the contact email from the linked user profile when present,
+     * falling back to the walk-in patient record.
+     */
+    public String getEffectiveEmail() {
+        if (user != null && user.getEmail() != null && !user.getEmail().isBlank()) {
+            return user.getEmail();
+        }
+        return contactEmail;
     }
 
     public UUID getId() {

@@ -4,32 +4,59 @@
 
 export const USER_ROLES = {
   ADMIN: 'ADMIN',
+  RECEPTIONIST: 'RECEPTIONIST',
   DOCTOR: 'DOCTOR',
   PATIENT: 'PATIENT',
   LABORATORY: 'LAB_STAFF',
+  LABORATORY_STAFF: 'LABORATORY_STAFF',
 };
 
 export const ROLE_LABELS = {
-  [USER_ROLES.ADMIN]: 'Admin / Receptionist',
-  [USER_ROLES.DOCTOR]: 'Doctor',
+  [USER_ROLES.ADMIN]: 'Receptionist',
+  [USER_ROLES.RECEPTIONIST]: 'Receptionist',
+  [USER_ROLES.DOCTOR]: 'Doctor / Physician',
   [USER_ROLES.PATIENT]: 'Patient',
   [USER_ROLES.LABORATORY]: 'Laboratory Staff',
+  [USER_ROLES.LABORATORY_STAFF]: 'Laboratory Staff',
 };
 
 export const ROUTES = {
   HOME: '/',
   LOGIN: '/auth/login',
+  PATIENT_LOGIN: '/patient/login',
+  DOCTOR_LOGIN: '/doctor/login',
+  RECEPTIONIST_LOGIN: '/receptionist/login',
+  LAB_LOGIN: '/laboratory/login',
+
+  STAFF_LOGIN: '/staff/login',
   REGISTER: '/auth/register',
+  FORGOT_PASSWORD: '/auth/forgot-password',
+  RESET_PASSWORD: '/auth/reset-password',
+  CALLBACK: '/auth/callback',
   UNAUTHORIZED: '/auth/unauthorized',
-  ADMIN_DASHBOARD: '/admin/dashboard',
+
   DOCTOR_DASHBOARD: '/doctor/dashboard',
   PATIENT_DASHBOARD: '/patient/dashboard',
+  PATIENT_COMPLETE_PROFILE: '/patient/complete-profile',
+  PATIENT_LINK_WALKIN: '/patient/link-walkin',
+  RECEPTIONIST_DASHBOARD: '/receptionist/dashboard',
   LAB_DASHBOARD: '/laboratory/dashboard',
 };
 
+export const WORKSPACE_LOGIN_ROUTES = {
+  [USER_ROLES.ADMIN]: ROUTES.RECEPTIONIST_LOGIN,
+  [USER_ROLES.DOCTOR]: ROUTES.DOCTOR_LOGIN,
+  [USER_ROLES.RECEPTIONIST]: ROUTES.RECEPTIONIST_LOGIN,
+  [USER_ROLES.LABORATORY]: ROUTES.LAB_LOGIN,
+  [USER_ROLES.LABORATORY_STAFF]: ROUTES.LAB_LOGIN,
+  [USER_ROLES.PATIENT]: ROUTES.PATIENT_LOGIN,
+};
+
 export const ROLE_DEFAULT_REDIRECTS = {
-  [USER_ROLES.ADMIN]: ROUTES.ADMIN_DASHBOARD,
+  [USER_ROLES.ADMIN]: ROUTES.RECEPTIONIST_DASHBOARD,
+  [USER_ROLES.RECEPTIONIST]: ROUTES.RECEPTIONIST_DASHBOARD,
   [USER_ROLES.DOCTOR]: ROUTES.DOCTOR_DASHBOARD,
   [USER_ROLES.PATIENT]: ROUTES.PATIENT_DASHBOARD,
   [USER_ROLES.LABORATORY]: ROUTES.LAB_DASHBOARD,
+  [USER_ROLES.LABORATORY_STAFF]: ROUTES.LAB_DASHBOARD,
 };
