@@ -75,12 +75,26 @@ class SecurityIntegrationTests {
     }
 
     @Test
-    @DisplayName("GET / returns HTTP 200 ONLINE without authentication")
+    @DisplayName("GET / returns HTTP 200 ONLINE without authentication when JSON is requested")
     void rootEndpointIsPublic() throws Exception {
         mockMvc.perform(get("/")
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ONLINE"));
+    }
+
+    @Test
+    @DisplayName("GET / serves HTML (not JSON or 406) for browser and strict HTML Accept headers")
+    void rootEndpointServesHtmlForBrowserAccept() throws Exception {
+        mockMvc.perform(get("/")
+                .accept(MediaType.TEXT_HTML, MediaType.APPLICATION_XHTML_XML, MediaType.APPLICATION_XML, MediaType.ALL))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML));
+
+        mockMvc.perform(get("/")
+                .accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML));
     }
 
     @Test
