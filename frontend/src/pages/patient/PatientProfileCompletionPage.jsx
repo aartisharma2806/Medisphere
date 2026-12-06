@@ -2,35 +2,41 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTES } from '../../utils/constants';
+import { toLocalDateString } from '../../utils/formatters';
 import Button from '../../components/common/Button';
 import Card from '../../components/common/Card';
+import PageHeader from '../../components/common/PageHeader';
+import ToastBanner from '../../components/common/ToastBanner';
 import { patientService } from '../../services/patientService';
 import LinkWalkInRecordForm from '../../components/patient/LinkWalkInRecordForm';
 
 export const PatientProfileCompletionPage = () => {
-  const { user, profile, setProfile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [mode, setMode] = useState('complete');
 
   const initialPatient = location.state?.patient || {};
   const initialUser = location.state?.user || user || {};
+  const isGoogleAuth = initialUser?.app_metadata?.provider === 'google' || user?.app_metadata?.provider === 'google';
 
-  const googleEmail = initialUser?.email || user?.email || profile?.email || '';
-  const googleFirstName = initialUser?.user_metadata?.given_name ||
-    initialUser?.user_metadata?.first_name ||
+  const accountEmail = initialUser?.email || user?.email || profile?.email || '';
+  const initialFirstName =
     initialPatient.firstName ||
+    initialUser?.user_metadata?.given_name ||
+    initialUser?.user_metadata?.first_name ||
     profile?.firstName ||
     '';
-  const googleLastName = initialUser?.user_metadata?.family_name ||
-    initialUser?.user_metadata?.last_name ||
+  const initialLastName =
     initialPatient.lastName ||
+    initialUser?.user_metadata?.family_name ||
+    initialUser?.user_metadata?.last_name ||
     profile?.lastName ||
     '';
 
   const [formData, setFormData] = useState({
-    firstName: googleFirstName || '',
-    lastName: googleLastName || '',
+    firstName: initialFirstName || '',
+    lastName: initialLastName || '',
     phoneNumber: initialPatient.phoneNumber || profile?.phoneNumber || '',
     dateOfBirth: initialPatient.dateOfBirth && initialPatient.dateOfBirth !== '2000-01-01' ? initialPatient.dateOfBirth : '',
     gender: initialPatient.gender && initialPatient.gender !== 'Unspecified' ? initialPatient.gender : 'Male',
@@ -44,15 +50,32 @@ export const PatientProfileCompletionPage = () => {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Sync state if async user profile arrives
+  // Preload current profile details when navigating directly to Edit Profile without router state
   useEffect(() => {
-    if (!formData.firstName && googleFirstName) {
-      setFormData((prev) => ({ ...prev, firstName: googleFirstName }));
-    }
-    if (!formData.lastName && googleLastName) {
-      setFormData((prev) => ({ ...prev, lastName: googleLastName }));
-    }
-  }, [googleFirstName, googleLastName]);
+    if (location.state?.patient) return;
+    let mounted = true;
+    patientService
+      .getProfile()
+      .then((data) => {
+        if (!mounted || !data) return;
+        setFormData((prev) => ({
+          firstName: data.firstName || prev.firstName,
+          lastName: data.lastName || prev.lastName,
+          phoneNumber: data.phoneNumber || prev.phoneNumber,
+          dateOfBirth: data.dateOfBirth && data.dateOfBirth !== '2000-01-01' ? data.dateOfBirth : prev.dateOfBirth,
+          gender: data.gender && data.gender !== 'Unspecified' ? data.gender : prev.gender,
+          addressLine: data.addressLine || prev.addressLine,
+          emergencyContactName: data.emergencyContactName || prev.emergencyContactName,
+          emergencyContactPhone: data.emergencyContactPhone || prev.emergencyContactPhone,
+          bloodGroup: data.bloodGroup || prev.bloodGroup,
+          knownAllergies: data.knownAllergies || prev.knownAllergies,
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [location.state]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -78,18 +101,16 @@ export const PatientProfileCompletionPage = () => {
         knownAllergies: formData.knownAllergies.trim() || null,
       };
 
-      const updatedPatient = await patientService.completeProfile(payload);
+      await patientService.completeProfile(payload);
       if (refreshProfile) {
         await refreshProfile();
       }
-
       navigate(ROUTES.PATIENT_DASHBOARD, { replace: true });
     } catch (err) {
-      console.error('[MediSphere] Profile completion error:', err);
       setErrorMessage(
         err.response?.data?.message ||
-        err.message ||
-        'Failed to save patient profile. Please verify the required fields.'
+          err.message ||
+          'Failed to save patient profile. Please verify the required fields.'
       );
     } finally {
       setLoading(false);
@@ -97,333 +118,150 @@ export const PatientProfileCompletionPage = () => {
   };
 
   return (
-    <div style={{ maxWidth: '680px', margin: '2rem auto', padding: '0 1rem' }}>
-      <div className="card" style={{ padding: '2rem' }}>
-        {/* Header with verified Google Badge */}
-        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.35rem 0.85rem',
-            borderRadius: '9999px',
-            backgroundColor: '#ecfdf5',
-            color: '#065f46',
-            fontSize: '0.85rem',
-            fontWeight: 700,
-            marginBottom: '0.75rem'
-          }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-              <polyline points="22 4 12 14.01 9 11.01" />
-            </svg>
-            <span>Google Account Verified</span>
-          </div>
+    <div style={{ maxWidth: '720px', margin: '0 auto' }}>
+      <PageHeader
+        eyebrow="Patient Profile Setup"
+        title="Patient Health & Emergency Profile"
+        subtitle="Update your verified hospital demographics, residential address, and emergency contact details."
+        badge={isGoogleAuth ? <span className="status-pill status-pill-success">Google Account Verified</span> : null}
+        actions={
+          <Link to="/patient/profile" className="btn btn-outline btn-sm">
+            ← Back to Profile
+          </Link>
+        }
+      />
 
-          <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
-            Complete Your Patient Health Profile
-          </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '0.4rem', lineHeight: 1.5 }}>
-            To securely prepare your electronic health records, emergency clearance, and doctor consultations,
-            please complete your essential demographic details.
-          </p>
-        </div>
-
-        {/* Verified Account Banner (No Password Needed) */}
-        <div style={{
-          backgroundColor: '#f8fafc',
-          border: '1px solid var(--border-color)',
-          borderRadius: '8px',
-          padding: '0.9rem 1.1rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '1.5rem',
-          flexWrap: 'wrap',
-          gap: '0.5rem'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '50%',
-              backgroundColor: '#ffffff',
+      <Card>
+        {accountEmail && (
+          <div
+            style={{
+              backgroundColor: 'var(--bg-page)',
+              border: '1px solid var(--border-color)',
+              borderRadius: 'var(--radius-md)',
+              padding: '0.85rem 1rem',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              border: '1px solid #e2e8f0'
-            }}>
-              <svg width="20" height="20" viewBox="0 0 18 18">
-                <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.616z"/>
-                <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/>
-                <path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.039l3.007-2.332z"/>
-                <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z"/>
-              </svg>
-            </div>
-            <div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>AUTHENTICATED GOOGLE ACCOUNT</div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)' }}>{googleEmail}</div>
-            </div>
-          </div>
-          <span style={{ fontSize: '0.75rem', color: 'var(--success)', fontWeight: 700, backgroundColor: '#ecfdf5', padding: '0.2rem 0.6rem', borderRadius: '4px' }}>
-            Password Not Required
-          </span>
-        </div>
-
-        {/* Mode Switcher: New Profile vs Link Existing Walk-In Record */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '0.5rem',
-            padding: '0.3rem',
-            backgroundColor: '#f1f5f9',
-            borderRadius: '10px',
-            marginBottom: '1.5rem',
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setMode('complete')}
-            style={{
-              padding: '0.6rem 0.75rem',
-              borderRadius: '8px',
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              backgroundColor: mode === 'complete' ? '#ffffff' : 'transparent',
-              color: mode === 'complete' ? '#0f172a' : '#64748b',
-              boxShadow: mode === 'complete' ? '0 1px 3px rgba(0, 0, 0, 0.08)' : 'none',
+              justifyContent: 'space-between',
+              marginBottom: '1.25rem',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
             }}
           >
-            New Patient Registration
+            <div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
+                {isGoogleAuth ? 'Authenticated Google Account' : 'Authenticated Patient Account'}
+              </div>
+              <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--navy-900)' }}>{accountEmail}</div>
+            </div>
+            <span className="status-pill status-pill-teal">Verified Identity</span>
+          </div>
+        )}
+
+        <div className="ms-tabs" role="tablist" style={{ marginBottom: '1.35rem', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'complete'}
+            onClick={() => setMode('complete')}
+            className={`ms-tab ${mode === 'complete' ? 'is-active' : ''}`.trim()}
+            style={{ justifyContent: 'center' }}
+          >
+            Profile Details
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={mode === 'link-walkin'}
             onClick={() => setMode('link-walkin')}
-            style={{
-              padding: '0.6rem 0.75rem',
-              borderRadius: '8px',
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              backgroundColor: mode === 'link-walkin' ? '#ffffff' : 'transparent',
-              color: mode === 'link-walkin' ? '#0d9488' : '#64748b',
-              boxShadow: mode === 'link-walkin' ? '0 1px 3px rgba(0, 0, 0, 0.08)' : 'none',
-            }}
+            className={`ms-tab ${mode === 'link-walkin' ? 'is-active' : ''}`.trim()}
+            style={{ justifyContent: 'center' }}
           >
-            Link Existing Walk-In Record
+            Link Walk-In Record
           </button>
         </div>
 
         {mode === 'link-walkin' ? (
           <LinkWalkInRecordForm />
         ) : (
-        <>
-        {errorMessage && (
-          <div className="alert alert-error" role="alert" style={{ marginBottom: '1.25rem' }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-            <div>{errorMessage}</div>
-          </div>
-        )}
+          <form onSubmit={handleSubmit}>
+            <ToastBanner type="error" message={errorMessage} onDismiss={() => setErrorMessage('')} />
 
-        <form onSubmit={handleSubmit}>
-          {/* Identity & Contact Section */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="patient-first-name">First Name *</label>
-              <input
-                id="patient-first-name"
-                name="firstName"
-                type="text"
-                className="form-input"
-                placeholder="Jane"
-                value={formData.firstName}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="patient-last-name">Last Name *</label>
-              <input
-                id="patient-last-name"
-                name="lastName"
-                type="text"
-                className="form-input"
-                placeholder="Doe"
-                value={formData.lastName}
-                onChange={handleChange}
-                required
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="patient-phone">Primary Phone Number *</label>
-              <input
-                id="patient-phone"
-                name="phoneNumber"
-                type="tel"
-                className="form-input"
-                placeholder="+1 (555) 000-0000"
-                value={formData.phoneNumber}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="patient-dob">Date of Birth *</label>
-              <input
-                id="patient-dob"
-                name="dateOfBirth"
-                type="date"
-                className="form-input"
-                max={new Date().toISOString().split('T')[0]}
-                value={formData.dateOfBirth}
-                onChange={handleChange}
-                required
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="patient-gender">Gender *</label>
-              <select
-                id="patient-gender"
-                name="gender"
-                className="form-input"
-                value={formData.gender}
-                onChange={handleChange}
-                required
-              >
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="patient-blood-group">Blood Group (Optional)</label>
-              <select
-                id="patient-blood-group"
-                name="bloodGroup"
-                className="form-input"
-                value={formData.bloodGroup}
-                onChange={handleChange}
-              >
-                <option value="">Select blood group (if known)</option>
-                <option value="A+">A+</option>
-                <option value="A-">A-</option>
-                <option value="B+">B+</option>
-                <option value="B-">B-</option>
-                <option value="AB+">AB+</option>
-                <option value="AB-">AB-</option>
-                <option value="O+">O+</option>
-                <option value="O-">O-</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Residential Address */}
-          <div className="form-group" style={{ marginBottom: '1rem' }}>
-            <label className="form-label" htmlFor="patient-address">Residential Address *</label>
-            <input
-              id="patient-address"
-              name="addressLine"
-              type="text"
-              className="form-input"
-              placeholder="123 Hospital Blvd, Apt 4B, City, State"
-              value={formData.addressLine}
-              onChange={handleChange}
-              required
-            />
-          </div>
-
-          {/* Emergency Contact */}
-          <div style={{
-            marginTop: '1.25rem',
-            paddingTop: '1rem',
-            borderTop: '1px solid var(--border-color)',
-            marginBottom: '1rem'
-          }}>
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.75rem 0', color: 'var(--text-main)' }}>
-              Emergency Contact Information
-            </h3>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+            <div className="ms-form-grid-2">
               <div className="form-group">
-                <label className="form-label" htmlFor="patient-emergency-name">Emergency Contact Full Name *</label>
-                <input
-                  id="patient-emergency-name"
-                  name="emergencyContactName"
-                  type="text"
-                  className="form-input"
-                  placeholder="Relative / Guardian Name"
-                  value={formData.emergencyContactName}
-                  onChange={handleChange}
-                  required
-                />
+                <label className="form-label" htmlFor="patient-first-name">First Name *</label>
+                <input id="patient-first-name" name="firstName" type="text" className="form-input" placeholder="Jane" value={formData.firstName} onChange={handleChange} required />
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="patient-emergency-phone">Emergency Contact Phone Number *</label>
-                <input
-                  id="patient-emergency-phone"
-                  name="emergencyContactPhone"
-                  type="tel"
-                  className="form-input"
-                  placeholder="+1 (555) 123-4567"
-                  value={formData.emergencyContactPhone}
-                  onChange={handleChange}
-                  required
-                />
+                <label className="form-label" htmlFor="patient-last-name">Last Name *</label>
+                <input id="patient-last-name" name="lastName" type="text" className="form-input" placeholder="Doe" value={formData.lastName} onChange={handleChange} required />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="patient-phone">Primary Phone Number *</label>
+                <input id="patient-phone" name="phoneNumber" type="tel" className="form-input" placeholder="+91 98765 43210" value={formData.phoneNumber} onChange={handleChange} required />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="patient-dob">Date of Birth *</label>
+                <input id="patient-dob" name="dateOfBirth" type="date" className="form-input" max={toLocalDateString()} value={formData.dateOfBirth} onChange={handleChange} required />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="patient-gender">Gender *</label>
+                <select id="patient-gender" name="gender" className="form-select" value={formData.gender} onChange={handleChange} required>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="patient-blood-group">Blood Group (Optional)</label>
+                <select id="patient-blood-group" name="bloodGroup" className="form-select" value={formData.bloodGroup} onChange={handleChange}>
+                  <option value="">Select blood group (if known)</option>
+                  <option value="A+">A+</option>
+                  <option value="A-">A-</option>
+                  <option value="B+">B+</option>
+                  <option value="B-">B-</option>
+                  <option value="AB+">AB+</option>
+                  <option value="AB-">AB-</option>
+                  <option value="O+">O+</option>
+                  <option value="O-">O-</option>
+                </select>
               </div>
             </div>
-          </div>
 
-          {/* Known Allergies */}
-          <div className="form-group" style={{ marginBottom: '1.75rem' }}>
-            <label className="form-label" htmlFor="patient-allergies">Known Allergies / Medical Notes (Optional)</label>
-            <textarea
-              id="patient-allergies"
-              name="knownAllergies"
-              className="form-input"
-              rows="2"
-              placeholder="Penicillin, Peanuts, Latex, or none..."
-              value={formData.knownAllergies}
-              onChange={handleChange}
-            />
-          </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="patient-address">Residential Address *</label>
+              <input id="patient-address" name="addressLine" type="text" className="form-input" placeholder="Street, Apartment, City, State" value={formData.addressLine} onChange={handleChange} required />
+            </div>
 
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={loading}
-            style={{ width: '100%', padding: '0.85rem', fontSize: '1rem', fontWeight: 700 }}
-          >
-            {loading ? (
-              <>
-                <span className="btn-spinner" />
-                <span>Saving Patient Profile...</span>
-              </>
-            ) : (
-              'Save & Continue to Patient Dashboard →'
-            )}
-          </Button>
-        </form>
-        </>
+            <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
+              <h3 style={{ fontSize: '1rem', marginBottom: '0.85rem' }}>Emergency Contact Information</h3>
+              <div className="ms-form-grid-2">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="patient-emergency-name">Emergency Contact Full Name *</label>
+                  <input id="patient-emergency-name" name="emergencyContactName" type="text" className="form-input" placeholder="Relative / Guardian Name" value={formData.emergencyContactName} onChange={handleChange} required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="patient-emergency-phone">Emergency Contact Phone *</label>
+                  <input id="patient-emergency-phone" name="emergencyContactPhone" type="tel" className="form-input" placeholder="+91 98765 00000" value={formData.emergencyContactPhone} onChange={handleChange} required />
+                </div>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="patient-allergies">Known Allergies / Medical Warnings (Optional)</label>
+              <textarea id="patient-allergies" name="knownAllergies" className="form-textarea" rows={2} placeholder="Penicillin, Peanuts, Latex, or none..." value={formData.knownAllergies} onChange={handleChange} />
+            </div>
+
+            <Button type="submit" variant="primary" size="lg" loading={loading} style={{ width: '100%' }}>
+              {loading ? 'Saving Patient Profile...' : 'Save & Continue to Patient Dashboard →'}
+            </Button>
+          </form>
         )}
-      </div>
+      </Card>
     </div>
   );
 };

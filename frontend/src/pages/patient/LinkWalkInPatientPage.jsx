@@ -2,6 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '../../utils/constants';
 import { useAuth } from '../../hooks/useAuth';
+import PageHeader from '../../components/common/PageHeader';
+import Card from '../../components/common/Card';
 import LinkWalkInRecordForm from '../../components/patient/LinkWalkInRecordForm';
 
 export const LinkWalkInPatientPage = () => {
@@ -9,18 +11,14 @@ export const LinkWalkInPatientPage = () => {
   const accountEmail = user?.email || profile?.email || '';
 
   return (
-    <div style={{ maxWidth: '680px', margin: '2rem auto', padding: '0 1rem' }}>
-      <div className="card" style={{ padding: '2rem' }}>
-        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-          <h1 style={{ fontSize: '1.65rem', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
-            Link Existing Walk-In Patient Record
-          </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '0.45rem', lineHeight: 1.5 }}>
-            Connect your front-desk registration{accountEmail ? ` to verified account ${accountEmail}` : ''} so all
-            prior visits and reports appear automatically.
-          </p>
-        </div>
+    <div style={{ maxWidth: '680px', margin: '0 auto' }}>
+      <PageHeader
+        eyebrow="Record Linking"
+        title="Link Existing Walk-In Patient Record"
+        subtitle={`Connect your front-desk hospital registration${accountEmail ? ` to ${accountEmail}` : ''} so prior visits appear under your portal.`}
+      />
 
+      <Card>
         <LinkWalkInRecordForm />
 
         <div
@@ -32,23 +30,19 @@ export const LinkWalkInPatientPage = () => {
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '0.75rem',
-            fontSize: '0.85rem',
+            fontSize: '0.875rem',
           }}
         >
-          <Link to="/patient/profile" style={{ color: 'var(--primary)', fontWeight: 600, textDecoration: 'none' }}>
+          <Link to="/patient/profile" style={{ color: 'var(--primary-700)', fontWeight: 600 }}>
             &larr; Back to My Profile
           </Link>
-          <Link
-            to={ROUTES.PATIENT_COMPLETE_PROFILE}
-            style={{ color: 'var(--text-secondary)', fontWeight: 600, textDecoration: 'none' }}
-          >
-            New Patient? Complete New Profile
+          <Link to={ROUTES.PATIENT_COMPLETE_PROFILE} style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+            Complete New Profile Details →
           </Link>
         </div>
-      </div>
+      </Card>
     </div>
   );
 };
 
 export default LinkWalkInPatientPage;
-

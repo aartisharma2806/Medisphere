@@ -1,108 +1,161 @@
-import React from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import patientService from '../../services/patientService';
+import { formatDateTime } from '../../utils/formatters';
+import { ROUTES } from '../../utils/constants';
+import PageHeader from '../../components/common/PageHeader';
+import Card from '../../components/common/Card';
+import Button from '../../components/common/Button';
+import StatusBadge from '../../components/common/StatusBadge';
+import EmptyState from '../../components/common/EmptyState';
+import ErrorState from '../../components/common/ErrorState';
+import LoadingSpinner from '../../components/common/LoadingSpinner';
+import { BellIcon, RefreshIcon } from '../../components/common/Icons';
 
 export const PatientNotificationsPage = () => {
+  const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [filterType, setFilterType] = useState('ALL');
+
+  const loadNotifications = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await patientService.getDashboard();
+      setDashboard(data);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to load portal notifications.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
+
+  const items = [];
+  if (dashboard?.isProfileComplete === false) {
+    items.push({
+      id: 'profile-incomplete',
+      type: 'ACCOUNT',
+      title: 'Complete Your Patient Health Profile',
+      description: 'Add emergency contact & address details so doctors and reception can complete intake seamlessly.',
+      status: 'PENDING',
+      link: ROUTES.PATIENT_COMPLETE_PROFILE,
+      linkLabel: 'Complete Profile →',
+    });
+  }
+
+  (dashboard?.recentActivities || []).forEach((act, idx) => {
+    const type = String(act.type || 'APPOINTMENT').toUpperCase();
+    let link = '/patient/appointments';
+    let linkLabel = 'View Appointments';
+    if (type === 'PRESCRIPTION') {
+      link = '/patient/prescriptions';
+      linkLabel = 'View Prescriptions';
+    } else if (type === 'LAB_REPORT') {
+      link = '/patient/lab-reports';
+      linkLabel = 'View Lab Updates';
+    }
+    items.push({
+      id: act.id || act.referenceId || `act-${idx}`,
+      type,
+      title: act.title || 'Healthcare Activity',
+      description: act.description || '',
+      timestamp: act.timestamp,
+      status: act.status || 'INFO',
+      link,
+      linkLabel,
+    });
+  });
+
+  const filteredItems = items.filter((item) => filterType === 'ALL' || item.type === filterType);
+
   return (
-    <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
-      {/* Page Header */}
-      <div style={{ marginBottom: '1.75rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
-          <span
-            style={{
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: '#0d9488',
-              backgroundColor: 'rgba(13, 148, 136, 0.1)',
-              padding: '0.2rem 0.55rem',
-              borderRadius: '4px',
-            }}
-          >
-            Phase 2 Layout Integration Active
-          </span>
-        </div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-          Notifications & Alerts
-        </h1>
-        <p style={{ color: '#64748b', fontSize: '0.925rem', marginTop: '0.35rem' }}>
-          Real-time appointment reminders, lab result availability notices, and prescription alerts.
-        </p>
-      </div>
+    <div>
+      <PageHeader
+        eyebrow="Portal Alerts"
+        title="Notifications & Health Activity"
+        subtitle="Stay up to date with appointment updates, newly issued prescriptions, and account reminders."
+        actions={
+          <Button variant="outline" size="sm" onClick={loadNotifications}>
+            <RefreshIcon size={15} />
+            Refresh Alerts
+          </Button>
+        }
+      />
 
-      {/* Notice Card */}
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '12px',
-          border: '1px solid #e2e8f0',
-          padding: '2.5rem',
-          textAlign: 'center',
-          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
-        }}
-      >
-        <div
-          style={{
-            width: '64px',
-            height: '64px',
-            borderRadius: '50%',
-            backgroundColor: 'rgba(13, 148, 136, 0.1)',
-            color: '#0d9488',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 1.25rem',
-          }}
-        >
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-          </svg>
-        </div>
-
-        <h2 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.5rem' }}>
-          Notification Center
-        </h2>
-        <p style={{ color: '#64748b', fontSize: '0.95rem', maxWidth: '580px', margin: '0 auto 1.5rem', lineHeight: 1.6 }}>
-          The Patient Portal navigation layout is active. The header bell icon provides quick notifications preview. Comprehensive event feed and message management are scheduled for implementation in subsequent phases.
-        </p>
-
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <Link
-            to="/patient/dashboard"
-            style={{
-              padding: '0.6rem 1.25rem',
-              backgroundColor: '#0d9488',
-              color: '#ffffff',
-              borderRadius: '8px',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              textDecoration: 'none',
-              boxShadow: '0 2px 4px rgba(13, 148, 136, 0.25)',
-            }}
-          >
-            ← Back to Overview
-          </Link>
-          <Link
-            to="/patient/appointments"
-            style={{
-              padding: '0.6rem 1.25rem',
-              backgroundColor: '#f1f5f9',
-              color: '#334155',
-              borderRadius: '8px',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              textDecoration: 'none',
-              border: '1px solid #cbd5e1',
-            }}
-          >
-            Check Appointments
-          </Link>
+      <div className="filter-bar">
+        <div className="ms-tabs" role="tablist">
+          {[
+            { key: 'ALL', label: `All (${items.length})` },
+            { key: 'APPOINTMENT', label: 'Appointments' },
+            { key: 'PRESCRIPTION', label: 'Prescriptions' },
+            { key: 'LAB_REPORT', label: 'Diagnostics' },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={filterType === tab.key}
+              onClick={() => setFilterType(tab.key)}
+              className={`ms-tab ${filterType === tab.key ? 'is-active' : ''}`.trim()}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
+
+      {loading ? (
+        <LoadingSpinner message="Checking health portal alerts..." />
+      ) : error ? (
+        <ErrorState message={error} onRetry={loadNotifications} />
+      ) : filteredItems.length === 0 ? (
+        <EmptyState
+          icon={<BellIcon size={22} />}
+          title="No notifications in this category"
+          description="You are all caught up. Updates appear automatically when visits are booked or prescriptions are issued."
+          action={
+            <Link to="/patient/dashboard" className="btn btn-primary btn-sm">
+              Return to Overview
+            </Link>
+          }
+        />
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          {filteredItems.map((item) => (
+            <Card key={item.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.85rem' }}>
+                <div style={{ flex: '1 1 280px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.3rem' }}>
+                    <StatusBadge status={item.status} />
+                    {item.timestamp && (
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        {formatDateTime(item.timestamp)}
+                      </span>
+                    )}
+                  </div>
+                  <h3 style={{ fontSize: '1rem', margin: '0 0 0.25rem' }}>{item.title}</h3>
+                  <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                    {item.description}
+                  </p>
+                </div>
+
+                {item.link && (
+                  <Link to={item.link} className="btn btn-outline btn-sm">
+                    {item.linkLabel}
+                  </Link>
+                )}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
 
 export default PatientNotificationsPage;
-

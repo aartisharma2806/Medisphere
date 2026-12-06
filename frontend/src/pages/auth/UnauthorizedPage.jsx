@@ -2,35 +2,35 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTES } from '../../utils/constants';
+import { AlertTriangleIcon } from '../../components/common/Icons';
 
 export const UnauthorizedPage = () => {
   const { role } = useAuth();
 
   return (
-    <div className="card" style={{ textAlign: 'center', padding: '3rem 2rem' }}>
-      <div style={{
-        width: '64px',
-        height: '64px',
-        borderRadius: '50%',
-        backgroundColor: '#fee2e2',
-        color: '#dc2626',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: '2rem',
-        margin: '0 auto 1.5rem',
-        fontWeight: 'bold'
-      }}>
-        !
+    <div className="card" style={{ textAlign: 'center', padding: '2.5rem 2rem', maxWidth: '460px', margin: '0 auto' }}>
+      <div
+        style={{
+          width: '56px',
+          height: '56px',
+          borderRadius: '14px',
+          backgroundColor: 'var(--danger-bg)',
+          color: 'var(--danger)',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: '1.15rem',
+        }}
+      >
+        <AlertTriangleIcon size={26} />
       </div>
-      <h2 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: '0.75rem' }}>
+      <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '0.65rem' }}>
         Access Denied (403)
       </h2>
-      <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: 1.6 }}>
-        Your account role (<strong>{role || 'Guest'}</strong>) does not have sufficient permissions
-        to view this clinical or administrative area.
+      <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: 1.6, fontSize: '0.92rem' }}>
+        Your signed-in role (<strong>{role || 'Guest'}</strong>) does not have permission to open this workspace view.
       </p>
-      <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
         <Link to={ROUTES.HOME} className="btn btn-secondary">
           Go to Home
         </Link>

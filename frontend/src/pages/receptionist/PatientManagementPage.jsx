@@ -1,9 +1,19 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import receptionistService from '../../services/receptionistService';
+import PageHeader from '../../components/common/PageHeader';
 import Card from '../../components/common/Card';
 import Button from '../../components/common/Button';
-import LoadingSpinner from '../../components/common/LoadingSpinner';
-import receptionistService from '../../services/receptionistService';
+import Modal from '../../components/common/Modal';
+import StatusBadge from '../../components/common/StatusBadge';
+import EmptyState from '../../components/common/EmptyState';
+import ErrorState from '../../components/common/ErrorState';
+import ToastBanner from '../../components/common/ToastBanner';
+import { TableSkeleton } from '../../components/common/SkeletonLoader';
+import { UsersIcon, PlusIcon, SearchIcon } from '../../components/common/Icons';
+import { formatDate, formatTime } from '../../utils/formatters';
+
+const BLOOD_GROUPS = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
 export const PatientManagementPage = () => {
   const navigate = useNavigate();
@@ -11,9 +21,8 @@ export const PatientManagementPage = () => {
   const [patients, setPatients] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState('');
 
-  // Edit Modal State
   const [editingPatient, setEditingPatient] = useState(null);
   const [editFormData, setEditFormData] = useState({
     firstName: '',
@@ -29,38 +38,33 @@ export const PatientManagementPage = () => {
     knownAllergies: '',
   });
   const [savingEdit, setSavingEdit] = useState(false);
-  const [editError, setEditError] = useState('');
-  const [editSuccess, setEditSuccess] = useState('');
+  const [editToast, setEditToast] = useState(null);
 
-  // View Details Modal State
   const [viewingPatient, setViewingPatient] = useState(null);
-
-  // Appointment History Modal State
   const [historyPatient, setHistoryPatient] = useState(null);
   const [patientAppointments, setPatientAppointments] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
-  const fetchPatients = async (query = '') => {
+  const fetchPatients = useCallback(async (query = '') => {
     setLoading(true);
-    setError(null);
+    setError('');
     try {
       const data = await receptionistService.searchPatients(query);
-      setPatients(data);
+      setPatients(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error('[MediSphere] Failed to fetch patients:', err);
-      setError(err.response?.data?.message || err.message || 'Unable to load patients.');
+      setError(err.response?.data?.message || err.message || 'Unable to load patient directory.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchPatients(searchQuery);
-  }, []);
+    fetchPatients('');
+  }, [fetchPatients]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    fetchPatients(searchQuery);
+    fetchPatients(searchQuery.trim());
   };
 
   const handleClearSearch = () => {
@@ -70,25 +74,23 @@ export const PatientManagementPage = () => {
 
   const openEditModal = (patient) => {
     setEditingPatient(patient);
-    setEditError('');
-    setEditSuccess('');
+    setEditToast(null);
     setEditFormData({
       firstName: patient.firstName || '',
       lastName: patient.lastName || '',
       dateOfBirth: patient.dateOfBirth || '',
       gender: patient.gender || 'Male',
       phoneNumber: patient.phoneNumber || '',
-      email: patient.email && !patient.email.endsWith('@patient.medisphere.local') ? patient.email : '',
+      email:
+        patient.email && !patient.email.endsWith('@patient.medisphere.local')
+          ? patient.email
+          : '',
       bloodGroup: patient.bloodGroup || '',
       addressLine: patient.addressLine || '',
       emergencyContactName: patient.emergencyContactName || '',
       emergencyContactPhone: patient.emergencyContactPhone || '',
       knownAllergies: patient.knownAllergies || '',
     });
-  };
-
-  const closeEditModal = () => {
-    setEditingPatient(null);
   };
 
   const openHistoryModal = async (patient) => {
@@ -99,25 +101,19 @@ export const PatientManagementPage = () => {
       const data = await receptionistService.getAppointments({
         search: patient.patientCode,
       });
-      setPatientAppointments(data || []);
-    } catch (err) {
-      console.warn('Could not fetch appointment history for patient:', err);
+      setPatientAppointments(Array.isArray(data) ? data : []);
+    } catch {
+      setPatientAppointments([]);
     } finally {
       setLoadingHistory(false);
     }
   };
 
-  const handleEditChange = (e) => {
-    const { name, value } = e.target;
-    setEditFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
   const handleSaveEdit = async (e) => {
     e.preventDefault();
+    if (!editingPatient) return;
     setSavingEdit(true);
-    setEditError('');
-    setEditSuccess('');
-
+    setEditToast(null);
     try {
       const updated = await receptionistService.updatePatientDemographics(editingPatient.id, {
         firstName: editFormData.firstName.trim(),
@@ -133,240 +129,185 @@ export const PatientManagementPage = () => {
         knownAllergies: editFormData.knownAllergies.trim() || null,
       });
 
-      setEditSuccess('Demographics updated successfully!');
       setPatients((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-      setTimeout(() => {
-        closeEditModal();
-      }, 1200);
+      setEditToast({
+        type: 'success',
+        title: 'Demographics Saved',
+        message: 'Patient contact and intake details updated successfully.',
+      });
+      setTimeout(() => setEditingPatient(null), 900);
     } catch (err) {
-      console.error('[MediSphere] Demographic update failed:', err);
-      setEditError(err.response?.data?.message || err.message || 'Failed to update demographics.');
+      setEditToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: err.response?.data?.message || err.message || 'Unable to save demographic changes.',
+      });
     } finally {
       setSavingEdit(false);
     }
   };
 
   return (
-    <div style={{ maxWidth: '1400px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-      {/* Header */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '1rem',
-        backgroundColor: 'var(--bg-surface)',
-        padding: '1.5rem 2rem',
-        borderRadius: 'var(--radius-lg)',
-        border: '1px solid var(--border-color)',
-        boxShadow: 'var(--shadow-sm)'
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-            <Link to="/receptionist/dashboard" style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-              Reception Desk
-            </Link>
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>/</span>
-            <span style={{ color: 'var(--primary-600)', fontSize: '0.85rem', fontWeight: 600 }}>Registry</span>
-          </div>
-          <h1 style={{ fontSize: '1.875rem', fontWeight: 800, margin: 0 }}>Patient Directory & Management</h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: '0.25rem', fontSize: '0.925rem' }}>
-            Search registered hospital patients, review registration history, update contact details, and dispatch allocations.
-          </p>
-        </div>
+    <div>
+      <PageHeader
+        title="Patient Directory & Management"
+        subtitle="Search registered hospital patients, inspect visit history, update demographics, and allocate appointments."
+        actions={
+          <Button variant="primary" size="sm" onClick={() => navigate('/receptionist/patient-registration')}>
+            <PlusIcon size={15} />
+            Register New Patient
+          </Button>
+        }
+      />
 
-        <Button
-          variant="primary"
-          onClick={() => navigate('/receptionist/patient-registration')}
-          style={{ padding: '0.625rem 1.25rem', fontWeight: 600 }}
-        >
-          + Register New Patient
-        </Button>
-      </div>
-
-      {/* Search Toolbar */}
-      <Card>
-        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: '280px', position: 'relative' }}>
+      {/* Search Bar */}
+      <Card style={{ marginBottom: '1.25rem' }}>
+        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ flex: '1 1 260px', position: 'relative' }}>
+            <SearchIcon
+              size={15}
+              style={{
+                position: 'absolute',
+                left: '0.75rem',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--text-muted)',
+                pointerEvents: 'none',
+              }}
+            />
             <input
               type="text"
               className="form-input"
-              placeholder="Search by Patient Code (e.g. PAT-00001), Name, Phone, or Email..."
+              aria-label="Search patient registry"
+              placeholder="Search by Patient ID (PT-...), full name, phone, or email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ paddingLeft: '2.25rem' }}
             />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                style={{
-                  position: 'absolute',
-                  right: '12px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                  fontSize: '1rem'
-                }}
-              >
-                ✕
-              </button>
-            )}
           </div>
-          <Button type="submit" variant="primary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <span>Search</span>
+          <Button type="submit" variant="primary" size="sm">
+            Search
           </Button>
           {searchQuery && (
-            <Button type="button" variant="outline" onClick={handleClearSearch}>
-              Reset
+            <Button type="button" variant="outline" size="sm" onClick={handleClearSearch}>
+              Clear
             </Button>
           )}
         </form>
       </Card>
 
-      {/* Error Alert */}
-      {error && (
-        <div className="alert alert-error">
-          <div>{error}</div>
-        </div>
-      )}
-
-      {/* Patients Table Card */}
-      <Card title={`Registered Patients (${patients.length})`}>
+      {/* Patient Directory Table */}
+      <Card noPadding>
         {loading ? (
-          <div style={{ padding: '3rem', textAlign: 'center' }}>
-            <LoadingSpinner />
-            <p style={{ marginTop: '0.75rem', color: 'var(--text-secondary)' }}>Searching hospital patient records...</p>
+          <div style={{ padding: '1.25rem' }}>
+            <TableSkeleton rows={6} cols={6} />
+          </div>
+        ) : error ? (
+          <div style={{ padding: '1.5rem' }}>
+            <ErrorState message={error} onRetry={() => fetchPatients(searchQuery)} />
           </div>
         ) : patients.length === 0 ? (
-          <div style={{
-            padding: '3rem 1.5rem',
-            textAlign: 'center',
-            backgroundColor: 'var(--bg-page)',
-            borderRadius: 'var(--radius-md)',
-            border: '1px dashed var(--border-color)'
-          }}>
-            <p style={{ fontWeight: 600, color: 'var(--text-secondary)', margin: 0 }}>
-              {searchQuery ? `No registered patients match "${searchQuery}"` : 'No patients found in hospital database'}
-            </p>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.35rem 0 1rem' }}>
-              New walk-in or phone-registered patients can be enrolled immediately.
-            </p>
-            <Button variant="primary" size="sm" onClick={() => navigate('/receptionist/patient-registration')}>
-              + Register New Patient
-            </Button>
-          </div>
+          <EmptyState
+            icon={<UsersIcon size={26} />}
+            title="No patients found"
+            description={
+              searchQuery
+                ? `No registered patients match "${searchQuery}".`
+                : 'New patients registered through the intake desk will appear here.'
+            }
+            action={
+              <Button variant="primary" size="sm" onClick={() => navigate('/receptionist/patient-registration')}>
+                Register New Patient
+              </Button>
+            }
+          />
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+          <div className="table-responsive">
+            <table className="saas-table">
               <thead>
-                <tr style={{ borderBottom: '2px solid var(--border-color)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                  <th style={{ padding: '0.75rem 0.5rem' }}>Patient ID</th>
-                  <th style={{ padding: '0.75rem 0.5rem' }}>Full Name</th>
-                  <th style={{ padding: '0.75rem 0.5rem' }}>Age / Gender</th>
-                  <th style={{ padding: '0.75rem 0.5rem' }}>Contact Info</th>
-                  <th style={{ padding: '0.75rem 0.5rem' }}>Blood Group</th>
-                  <th style={{ padding: '0.75rem 0.5rem' }}>Emergency Contact</th>
-                  <th style={{ padding: '0.75rem 0.5rem', textAlign: 'right' }}>Actions</th>
+                <tr>
+                  <th>Patient ID</th>
+                  <th>Patient Name</th>
+                  <th>Age & Gender</th>
+                  <th>Contact Info</th>
+                  <th>Blood Group</th>
+                  <th>Emergency Contact</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {patients.map((pt) => (
-                  <tr key={pt.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                    <td style={{ padding: '0.875rem 0.5rem' }}>
-                      <span style={{
-                        display: 'inline-block',
-                        padding: '0.2rem 0.5rem',
-                        borderRadius: 'var(--radius-sm)',
-                        backgroundColor: '#e0f2fe',
-                        color: '#0369a1',
-                        fontWeight: 700,
-                        fontSize: '0.8rem',
-                        fontFamily: 'monospace'
-                      }}>
+                  <tr key={pt.id}>
+                    <td>
+                      <code
+                        style={{
+                          fontWeight: 700,
+                          fontSize: '0.78rem',
+                          color: '#1D4ED8',
+                          backgroundColor: '#EFF6FF',
+                          padding: '0.2rem 0.5rem',
+                          borderRadius: 'var(--radius-sm)',
+                        }}
+                      >
                         {pt.patientCode}
-                      </span>
+                      </code>
                     </td>
-                    <td style={{ padding: '0.875rem 0.5rem' }}>
+                    <td>
                       <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{pt.fullName}</div>
                       {pt.knownAllergies && (
-                        <div style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: '0.15rem' }}>
-                          ⚠️ Allergy: {pt.knownAllergies}
+                        <div style={{ fontSize: '0.74rem', color: '#B91C1C', fontWeight: 600, marginTop: '0.15rem' }}>
+                          Allergy: {pt.knownAllergies}
                         </div>
                       )}
                     </td>
-                    <td style={{ padding: '0.875rem 0.5rem', color: 'var(--text-secondary)' }}>
-                      {pt.age != null ? `${pt.age} yrs` : 'N/A'} • {pt.gender}
+                    <td>
+                      <div style={{ fontWeight: 500, color: 'var(--text-main)' }}>
+                        {pt.age != null ? `${pt.age} yrs` : 'N/A'} • {pt.gender}
+                      </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        DOB: {pt.dateOfBirth || 'N/A'}
+                        DOB: {formatDate(pt.dateOfBirth)}
                       </div>
                     </td>
-                    <td style={{ padding: '0.875rem 0.5rem' }}>
-                      <div style={{ fontWeight: 600 }}>{pt.phoneNumber}</div>
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{pt.phoneNumber}</div>
                       {pt.email && !pt.email.endsWith('@patient.medisphere.local') && (
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{pt.email}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{pt.email}</div>
                       )}
                     </td>
-                    <td style={{ padding: '0.875rem 0.5rem' }}>
+                    <td>
                       {pt.bloodGroup ? (
-                        <span style={{
-                          display: 'inline-block',
-                          padding: '0.15rem 0.45rem',
-                          borderRadius: '9999px',
-                          backgroundColor: '#fee2e2',
-                          color: '#991b1b',
-                          fontWeight: 700,
-                          fontSize: '0.75rem'
-                        }}>
-                          {pt.bloodGroup}
-                        </span>
+                        <span className="badge badge-danger">{pt.bloodGroup}</span>
                       ) : (
-                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>--</span>
+                        <span style={{ color: 'var(--text-muted)' }}>—</span>
                       )}
                     </td>
-                    <td style={{ padding: '0.875rem 0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                      <div>{pt.emergencyContactName || '--'}</div>
-                      <div style={{ color: 'var(--text-muted)' }}>{pt.emergencyContactPhone || ''}</div>
+                    <td>
+                      <div style={{ fontSize: '0.82rem', color: 'var(--text-main)' }}>{pt.emergencyContactName || '—'}</div>
+                      {pt.emergencyContactPhone && (
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{pt.emergencyContactPhone}</div>
+                      )}
                     </td>
-                    <td style={{ padding: '0.875rem 0.5rem', textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: '0.4rem', flexWrap: 'nowrap' }}>
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                         <Button
                           variant="primary"
                           size="sm"
-                          onClick={() => navigate(`/receptionist/patient-allocation?patientId=${pt.id}&patientCode=${pt.patientCode}&patientName=${encodeURIComponent(pt.fullName)}`)}
-                          style={{ padding: '0.25rem 0.6rem', fontSize: '0.78rem' }}
+                          onClick={() =>
+                            navigate(
+                              `/receptionist/patient-allocation?patientId=${pt.id}&patientCode=${pt.patientCode}&patientName=${encodeURIComponent(pt.fullName)}`
+                            )
+                          }
                         >
                           Allocate
                         </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setViewingPatient(pt)}
-                          style={{ padding: '0.25rem 0.6rem', fontSize: '0.78rem' }}
-                        >
+                        <Button variant="secondary" size="sm" onClick={() => setViewingPatient(pt)}>
                           Details
                         </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openHistoryModal(pt)}
-                          style={{ padding: '0.25rem 0.6rem', fontSize: '0.78rem' }}
-                        >
-                          History
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEditModal(pt)}
-                          style={{ padding: '0.25rem 0.6rem', fontSize: '0.78rem', color: '#0d9488' }}
-                        >
+                        <Button variant="secondary" size="sm" onClick={() => openEditModal(pt)}>
                           Edit
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => openHistoryModal(pt)}>
+                          History
                         </Button>
                       </div>
                     </td>
@@ -378,514 +319,285 @@ export const PatientManagementPage = () => {
         )}
       </Card>
 
-      {/* Edit Demographic Modal */}
-      {editingPatient && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.65)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '1.5rem'
-        }}>
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderRadius: 'var(--radius-lg)',
-            width: '100%',
-            maxWidth: '680px',
-            maxHeight: '90vh',
-            overflowY: 'auto',
-            padding: '2rem',
-            boxShadow: 'var(--shadow-lg)',
-            border: '1px solid var(--border-color)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-              <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>
-                  Update Demographic Information
-                </h2>
-                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                  Patient Code: <strong>{editingPatient.patientCode}</strong>
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={closeEditModal}
-                style={{ background: 'none', border: 'none', fontSize: '1.25rem', cursor: 'pointer', color: 'var(--text-muted)' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div style={{
-              backgroundColor: '#f8fafc',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '0.625rem 0.875rem',
-              fontSize: '0.8rem',
-              color: 'var(--text-secondary)',
-              marginBottom: '1.25rem'
-            }}>
-              🔒 <strong>Clinical Privacy Notice:</strong> Receptionists are authorized to update contact details and basic demographics only. Prescriptions, clinical diagnoses, and physician notes are protected.
-            </div>
-
-            {editError && (
-              <div className="alert alert-error" style={{ marginBottom: '1rem' }}>
-                <div>{editError}</div>
-              </div>
-            )}
-
-            {editSuccess && (
-              <div className="alert alert-success" style={{ marginBottom: '1rem', backgroundColor: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0' }}>
-                <div>{editSuccess}</div>
-              </div>
-            )}
-
-            <form onSubmit={handleSaveEdit}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="edit-firstName">First Name *</label>
-                  <input
-                    id="edit-firstName"
-                    name="firstName"
-                    type="text"
-                    className="form-input"
-                    value={editFormData.firstName}
-                    onChange={handleEditChange}
-                    required
-                    disabled={savingEdit}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" htmlFor="edit-lastName">Last Name *</label>
-                  <input
-                    id="edit-lastName"
-                    name="lastName"
-                    type="text"
-                    className="form-input"
-                    value={editFormData.lastName}
-                    onChange={handleEditChange}
-                    required
-                    disabled={savingEdit}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" htmlFor="edit-phoneNumber">Phone Number *</label>
-                  <input
-                    id="edit-phoneNumber"
-                    name="phoneNumber"
-                    type="tel"
-                    className="form-input"
-                    value={editFormData.phoneNumber}
-                    onChange={handleEditChange}
-                    required
-                    disabled={savingEdit}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" htmlFor="edit-email">Email Address</label>
-                  <input
-                    id="edit-email"
-                    name="email"
-                    type="email"
-                    className="form-input"
-                    value={editFormData.email}
-                    onChange={handleEditChange}
-                    disabled={savingEdit}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" htmlFor="edit-dateOfBirth">Date of Birth *</label>
-                  <input
-                    id="edit-dateOfBirth"
-                    name="dateOfBirth"
-                    type="date"
-                    className="form-input"
-                    value={editFormData.dateOfBirth}
-                    onChange={handleEditChange}
-                    required
-                    disabled={savingEdit}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" htmlFor="edit-gender">Gender *</label>
-                  <select
-                    id="edit-gender"
-                    name="gender"
-                    className="form-input"
-                    value={editFormData.gender}
-                    onChange={handleEditChange}
-                    required
-                    disabled={savingEdit}
-                  >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" htmlFor="edit-bloodGroup">Blood Group</label>
-                  <select
-                    id="edit-bloodGroup"
-                    name="bloodGroup"
-                    className="form-input"
-                    value={editFormData.bloodGroup}
-                    onChange={handleEditChange}
-                    disabled={savingEdit}
-                  >
-                    <option value="">Select blood group</option>
-                    <option value="A+">A+</option>
-                    <option value="A-">A-</option>
-                    <option value="B+">B+</option>
-                    <option value="B-">B-</option>
-                    <option value="AB+">AB+</option>
-                    <option value="AB-">AB-</option>
-                    <option value="O+">O+</option>
-                    <option value="O-">O-</option>
-                  </select>
-                </div>
-
-                <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                  <label className="form-label" htmlFor="edit-addressLine">Address</label>
-                  <textarea
-                    id="edit-addressLine"
-                    name="addressLine"
-                    className="form-input"
-                    rows="2"
-                    value={editFormData.addressLine}
-                    onChange={handleEditChange}
-                    disabled={savingEdit}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" htmlFor="edit-emergencyContactName">Emergency Contact Name</label>
-                  <input
-                    id="edit-emergencyContactName"
-                    name="emergencyContactName"
-                    type="text"
-                    className="form-input"
-                    value={editFormData.emergencyContactName}
-                    onChange={handleEditChange}
-                    disabled={savingEdit}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" htmlFor="edit-emergencyContactPhone">Emergency Contact Phone</label>
-                  <input
-                    id="edit-emergencyContactPhone"
-                    name="emergencyContactPhone"
-                    type="tel"
-                    className="form-input"
-                    value={editFormData.emergencyContactPhone}
-                    onChange={handleEditChange}
-                    disabled={savingEdit}
-                  />
-                </div>
-
-                <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                  <label className="form-label" htmlFor="edit-knownAllergies">Known Allergies</label>
-                  <input
-                    id="edit-knownAllergies"
-                    name="knownAllergies"
-                    type="text"
-                    className="form-input"
-                    value={editFormData.knownAllergies}
-                    onChange={handleEditChange}
-                    disabled={savingEdit}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>
-                <Button type="button" variant="outline" onClick={closeEditModal} disabled={savingEdit}>
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" disabled={savingEdit}>
-                  {savingEdit ? 'Saving Demographics...' : 'Save Changes'}
-                </Button>
-              </div>
-            </form>
+      {/* View Demographics Modal */}
+      <Modal
+        isOpen={Boolean(viewingPatient)}
+        onClose={() => setViewingPatient(null)}
+        title={viewingPatient?.fullName || 'Patient Profile'}
+        subtitle={viewingPatient ? `Patient ID: ${viewingPatient.patientCode}` : ''}
+        size="md"
+        footer={
+          <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', width: '100%' }}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const target = viewingPatient;
+                setViewingPatient(null);
+                openEditModal(target);
+              }}
+            >
+              Edit Demographics
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setViewingPatient(null)}>
+              Close
+            </Button>
           </div>
-        </div>
-      )}
-
-      {/* View Patient Details Modal */}
-      {viewingPatient && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.65)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '1.5rem',
-        }}>
-          <div style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            width: '100%',
-            maxWidth: '620px',
-            maxHeight: '90vh',
-            overflowY: 'auto',
-            padding: '2rem',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-            border: '1px solid #e2e8f0',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
-              <div>
-                <span style={{
-                  fontFamily: 'monospace',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  color: '#0369a1',
-                  backgroundColor: '#e0f2fe',
-                  padding: '2px 8px',
-                  borderRadius: '4px',
-                  display: 'inline-block',
-                  marginBottom: '0.35rem',
-                }}>
-                  {viewingPatient.patientCode}
-                </span>
-                <h2 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-                  {viewingPatient.fullName}
-                </h2>
-                <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Electronic Health Record Profile</span>
+        }
+      >
+        {viewingPatient && (
+          <div className="ms-form-grid-2" style={{ gap: '0.85rem', fontSize: '0.88rem' }}>
+            <div>
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Date of Birth / Age</div>
+              <div style={{ fontWeight: 600, marginTop: '0.15rem' }}>
+                {formatDate(viewingPatient.dateOfBirth)} ({viewingPatient.age ?? 'N/A'} yrs)
               </div>
-              <button
-                type="button"
-                onClick={() => setViewingPatient(null)}
-                style={{ background: 'none', border: 'none', fontSize: '1.25rem', cursor: 'pointer', color: '#94a3b8' }}
-              >
-                ✕
-              </button>
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-              <div style={{ padding: '0.85rem', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Phone Number</span>
-                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>
-                  {viewingPatient.phoneNumber || '--'}
-                </div>
+            <div>
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Gender & Blood Group</div>
+              <div style={{ fontWeight: 600, marginTop: '0.15rem' }}>
+                {viewingPatient.gender} • {viewingPatient.bloodGroup || 'Unrecorded'}
               </div>
-
-              <div style={{ padding: '0.85rem', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Email Address</span>
-                <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#0f172a', marginTop: '0.2rem', wordBreak: 'break-all' }}>
-                  {viewingPatient.email && !viewingPatient.email.endsWith('@patient.medisphere.local') ? viewingPatient.email : 'No personal email provided'}
-                </div>
-              </div>
-
-              <div style={{ padding: '0.85rem', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Demographics</span>
-                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>
-                  {viewingPatient.age != null ? `${viewingPatient.age} yrs • ` : ''}{viewingPatient.gender}
-                </div>
-                <div style={{ fontSize: '0.75rem', color: '#64748b' }}>DOB: {viewingPatient.dateOfBirth || 'N/A'}</div>
-              </div>
-
-              <div style={{ padding: '0.85rem', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Blood Group</span>
-                <div style={{ fontSize: '0.95rem', fontWeight: 800, color: viewingPatient.bloodGroup ? '#dc2626' : '#94a3b8', marginTop: '0.2rem' }}>
-                  {viewingPatient.bloodGroup || 'Unspecified'}
-                </div>
-              </div>
-
-              <div style={{ padding: '0.85rem', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', gridColumn: '1 / -1' }}>
-                <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Residential Address</span>
-                <div style={{ fontSize: '0.9rem', color: '#0f172a', marginTop: '0.2rem' }}>
-                  {viewingPatient.addressLine || 'No address provided'}
-                </div>
-              </div>
-
-              <div style={{ padding: '0.85rem', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Emergency Contact Name</span>
-                <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#0f172a', marginTop: '0.2rem' }}>
-                  {viewingPatient.emergencyContactName || '--'}
-                </div>
-              </div>
-
-              <div style={{ padding: '0.85rem', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Emergency Contact Phone</span>
-                <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#0f172a', marginTop: '0.2rem' }}>
-                  {viewingPatient.emergencyContactPhone || '--'}
-                </div>
-              </div>
-
-              {viewingPatient.knownAllergies && (
-                <div style={{ padding: '0.85rem', backgroundColor: '#fef2f2', borderRadius: '8px', border: '1px solid #fecaca', gridColumn: '1 / -1' }}>
-                  <span style={{ fontSize: '0.75rem', color: '#b91c1c', textTransform: 'uppercase', fontWeight: 700 }}>⚠️ Known Clinical Allergies</span>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#991b1b', marginTop: '0.2rem' }}>
-                    {viewingPatient.knownAllergies}
-                  </div>
-                </div>
-              )}
             </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', borderTop: '1px solid #e2e8f0', paddingTop: '1.25rem' }}>
-              <Button variant="outline" onClick={() => setViewingPatient(null)}>
-                Close
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  const p = viewingPatient;
-                  setViewingPatient(null);
-                  navigate(`/receptionist/patient-allocation?patientId=${p.id}&patientCode=${p.patientCode}&patientName=${encodeURIComponent(p.fullName)}`);
-                }}
-              >
-                Allocate Doctor
-              </Button>
+            <div>
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Phone Number</div>
+              <div style={{ fontWeight: 600, marginTop: '0.15rem' }}>{viewingPatient.phoneNumber}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Email Address</div>
+              <div style={{ fontWeight: 600, marginTop: '0.15rem', wordBreak: 'break-all' }}>
+                {viewingPatient.email && !viewingPatient.email.endsWith('@patient.medisphere.local')
+                  ? viewingPatient.email
+                  : 'Walk-in (no portal email)'}
+              </div>
+            </div>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Address</div>
+              <div style={{ fontWeight: 500, marginTop: '0.15rem' }}>{viewingPatient.addressLine || 'Not provided'}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Emergency Contact</div>
+              <div style={{ fontWeight: 600, marginTop: '0.15rem' }}>
+                {viewingPatient.emergencyContactName || 'None'}
+                {viewingPatient.emergencyContactPhone ? ` (${viewingPatient.emergencyContactPhone})` : ''}
+              </div>
+            </div>
+            <div>
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Known Allergies</div>
+              <div style={{ fontWeight: 600, color: viewingPatient.knownAllergies ? '#B91C1C' : 'var(--text-main)', marginTop: '0.15rem' }}>
+                {viewingPatient.knownAllergies || 'None recorded'}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
-      {/* Patient Appointment History Modal */}
-      {historyPatient && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.65)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '1.5rem',
-        }}>
-          <div style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            width: '100%',
-            maxWidth: '780px',
-            maxHeight: '90vh',
-            overflowY: 'auto',
-            padding: '2rem',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-            border: '1px solid #e2e8f0',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
-              <div>
-                <h2 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-                  Consultation History — {historyPatient.fullName}
-                </h2>
-                <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-                  Patient ID: <strong>{historyPatient.patientCode}</strong> • Phone: {historyPatient.phoneNumber}
-                </span>
+      {/* Edit Demographics Modal */}
+      <Modal
+        isOpen={Boolean(editingPatient)}
+        onClose={() => !savingEdit && setEditingPatient(null)}
+        title={`Edit Demographics: ${editingPatient?.fullName || ''}`}
+        subtitle={editingPatient?.patientCode || ''}
+        size="lg"
+      >
+        <form onSubmit={handleSaveEdit}>
+          {editToast && (
+            <div style={{ marginBottom: '1rem' }}>
+              <ToastBanner
+                type={editToast.type}
+                title={editToast.title}
+                message={editToast.message}
+                onClose={() => setEditToast(null)}
+              />
+            </div>
+          )}
+          <fieldset disabled={savingEdit} style={{ border: 'none', padding: 0, margin: 0 }}>
+            <div className="ms-form-grid-2" style={{ marginBottom: '0.85rem' }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">First Name</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  required
+                  value={editFormData.firstName}
+                  onChange={(e) => setEditFormData({ ...editFormData, firstName: e.target.value })}
+                />
               </div>
-              <button
-                type="button"
-                onClick={() => setHistoryPatient(null)}
-                style={{ background: 'none', border: 'none', fontSize: '1.25rem', cursor: 'pointer', color: '#94a3b8' }}
-              >
-                ✕
-              </button>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Last Name</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  required
+                  value={editFormData.lastName}
+                  onChange={(e) => setEditFormData({ ...editFormData, lastName: e.target.value })}
+                />
+              </div>
             </div>
 
-            {loadingHistory ? (
-              <div style={{ padding: '3rem', textAlign: 'center' }}>
-                <LoadingSpinner />
-                <p style={{ marginTop: '0.5rem', color: '#64748b', fontSize: '0.85rem' }}>
-                  Retrieving appointment records...
-                </p>
+            <div className="ms-form-grid-3" style={{ marginBottom: '0.85rem' }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Date of Birth</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={editFormData.dateOfBirth}
+                  onChange={(e) => setEditFormData({ ...editFormData, dateOfBirth: e.target.value })}
+                />
               </div>
-            ) : patientAppointments.length === 0 ? (
-              <div style={{ padding: '3rem 1.5rem', textAlign: 'center', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px dashed #e2e8f0' }}>
-                <p style={{ margin: 0, fontWeight: 600, color: '#475569' }}>No past appointments found for this patient.</p>
-                <p style={{ margin: '0.25rem 0 1rem', fontSize: '0.8rem', color: '#94a3b8' }}>
-                  You can allocate a new appointment slot right now.
-                </p>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    const p = historyPatient;
-                    setHistoryPatient(null);
-                    navigate(`/receptionist/patient-allocation?patientId=${p.id}&patientCode=${p.patientCode}&patientName=${encodeURIComponent(p.fullName)}`);
-                  }}
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Gender</label>
+                <select
+                  className="form-select"
+                  value={editFormData.gender}
+                  onChange={(e) => setEditFormData({ ...editFormData, gender: e.target.value })}
                 >
-                  Allocate Consultation Slot
-                </Button>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
               </div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table className="saas-table">
-                  <thead>
-                    <tr>
-                      <th>Appt #</th>
-                      <th>Date & Time</th>
-                      <th>Consulting Doctor</th>
-                      <th>Status</th>
-                      <th>Reason / Complaint</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {patientAppointments.map((appt) => (
-                      <tr key={appt.id || appt.appointmentNumber}>
-                        <td style={{ fontWeight: 700, fontFamily: 'monospace', color: '#0f172a' }}>
-                          {appt.appointmentNumber}
-                        </td>
-                        <td style={{ fontSize: '0.825rem', whiteSpace: 'nowrap' }}>
-                          <div>{new Date(appt.scheduledStartTime).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}</div>
-                          <div style={{ color: '#0d9488', fontWeight: 600 }}>{new Date(appt.scheduledStartTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
-                        </td>
-                        <td>
-                          <div style={{ fontWeight: 600 }}>{appt.doctorName}</div>
-                          <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{appt.doctorSpecialization}</div>
-                        </td>
-                        <td>
-                          <span style={{
-                            display: 'inline-block',
-                            padding: '2px 8px',
-                            borderRadius: '9999px',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            backgroundColor: appt.status === 'COMPLETED' ? '#dcfce7' : appt.status === 'CANCELLED' ? '#fee2e2' : '#e0f2fe',
-                            color: appt.status === 'COMPLETED' ? '#166534' : appt.status === 'CANCELLED' ? '#991b1b' : '#0369a1',
-                          }}>
-                            {appt.status}
-                          </span>
-                        </td>
-                        <td style={{ fontSize: '0.8rem', color: '#475569' }}>
-                          {appt.reasonForVisit || 'General Consultation'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Blood Group</label>
+                <select
+                  className="form-select"
+                  value={editFormData.bloodGroup}
+                  onChange={(e) => setEditFormData({ ...editFormData, bloodGroup: e.target.value })}
+                >
+                  {BLOOD_GROUPS.map((bg) => (
+                    <option key={bg || 'unset'} value={bg}>{bg || 'Not Specified'}</option>
+                  ))}
+                </select>
               </div>
-            )}
+            </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
-              <Button variant="outline" onClick={() => setHistoryPatient(null)}>
-                Close
+            <div className="ms-form-grid-2" style={{ marginBottom: '0.85rem' }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Phone Number</label>
+                <input
+                  type="tel"
+                  className="form-input"
+                  required
+                  value={editFormData.phoneNumber}
+                  onChange={(e) => setEditFormData({ ...editFormData, phoneNumber: e.target.value })}
+                />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Email Address</label>
+                <input
+                  type="email"
+                  className="form-input"
+                  value={editFormData.email}
+                  onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="ms-form-grid-2" style={{ marginBottom: '0.85rem' }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Emergency Contact Name</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={editFormData.emergencyContactName}
+                  onChange={(e) => setEditFormData({ ...editFormData, emergencyContactName: e.target.value })}
+                />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Emergency Contact Phone</label>
+                <input
+                  type="tel"
+                  className="form-input"
+                  value={editFormData.emergencyContactPhone}
+                  onChange={(e) => setEditFormData({ ...editFormData, emergencyContactPhone: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Residential Address</label>
+              <input
+                type="text"
+                className="form-input"
+                value={editFormData.addressLine}
+                onChange={(e) => setEditFormData({ ...editFormData, addressLine: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Known Allergies</label>
+              <textarea
+                rows="2"
+                className="form-textarea"
+                value={editFormData.knownAllergies}
+                onChange={(e) => setEditFormData({ ...editFormData, knownAllergies: e.target.value })}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem', marginTop: '1rem' }}>
+              <Button type="button" variant="outline" onClick={() => setEditingPatient(null)} disabled={savingEdit}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={savingEdit}>
+                Save Demographics
               </Button>
             </div>
+          </fieldset>
+        </form>
+      </Modal>
+
+      {/* Appointment History Modal */}
+      <Modal
+        isOpen={Boolean(historyPatient)}
+        onClose={() => setHistoryPatient(null)}
+        title={`Visit History: ${historyPatient?.fullName || ''}`}
+        subtitle={historyPatient ? `Patient Code: ${historyPatient.patientCode}` : ''}
+        size="lg"
+        footer={
+          <Button variant="primary" size="sm" onClick={() => setHistoryPatient(null)}>
+            Close
+          </Button>
+        }
+      >
+        {loadingHistory ? (
+          <TableSkeleton rows={3} cols={4} />
+        ) : patientAppointments.length === 0 ? (
+          <EmptyState
+            title="No previous appointments"
+            description="No scheduled or completed consultations were found for this patient."
+          />
+        ) : (
+          <div className="table-responsive">
+            <table className="saas-table">
+              <thead>
+                <tr>
+                  <th>Appt #</th>
+                  <th>Date & Time</th>
+                  <th>Doctor</th>
+                  <th>Reason</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {patientAppointments.map((a) => (
+                  <tr key={a.id}>
+                    <td><code>{a.appointmentNumber}</code></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {formatDate(a.scheduledStartTime)} {formatTime(a.scheduledStartTime)}
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{a.doctorName}</div>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{a.doctorSpecialization}</div>
+                    </td>
+                    <td>{a.reasonForVisit || 'General Visit'}</td>
+                    <td><StatusBadge status={a.status} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 };

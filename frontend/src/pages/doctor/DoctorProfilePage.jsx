@@ -1,302 +1,309 @@
-import React, { useState, useEffect } from 'react';
-import doctorService from '../../services/doctorService';
+import React, { useState, useEffect, useCallback } from 'react';
+import { doctorService } from '../../services/doctorService';
+import PageHeader from '../../components/common/PageHeader';
+import Card from '../../components/common/Card';
+import Button from '../../components/common/Button';
+import StatusBadge from '../../components/common/StatusBadge';
+import ToastBanner from '../../components/common/ToastBanner';
+import ErrorState from '../../components/common/ErrorState';
+import { DashboardSkeleton } from '../../components/common/SkeletonLoader';
+import { UserIcon, ShieldCheckIcon } from '../../components/common/Icons';
+import { formatCurrency } from '../../utils/formatters';
 
-export const DoctorProfilePage = () => {
+const DoctorProfilePage = () => {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState('');
+  const [toast, setToast] = useState(null);
 
   const [formData, setFormData] = useState({
+    fullName: '',
     specialization: '',
     qualification: '',
-    consultationFee: 100,
-    isAvailable: true,
+    phoneNumber: '',
+    consultationFee: '',
     biography: '',
+    isAvailable: true,
   });
 
-  const fetchProfile = async () => {
+  const fetchProfile = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setError('');
     try {
       const data = await doctorService.getProfile();
       setProfile(data);
-      if (data) {
-        setFormData({
-          specialization: data.specialization || '',
-          qualification: data.qualification || '',
-          consultationFee: data.consultationFee || 100,
-          isAvailable: data.isAvailable ?? true,
-          biography: data.biography || '',
-        });
-      }
+      setFormData({
+        fullName: data?.fullName || '',
+        specialization: data?.specialization || '',
+        qualification: data?.qualification || '',
+        phoneNumber: data?.phoneNumber || '',
+        consultationFee: data?.consultationFee ?? '',
+        biography: data?.biography || '',
+        isAvailable: data?.isAvailable ?? true,
+      });
     } catch (err) {
-      console.error('Failed to load doctor profile:', err);
-      setError('Could not retrieve doctor profile details.');
+      setError(err.response?.data?.message || 'Unable to load practitioner profile.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchProfile();
-  }, []);
+  }, [fetchProfile]);
 
-  const handleUpdate = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setSaveSuccess(false);
+    setToast(null);
     try {
-      const updated = await doctorService.updateProfile(formData);
-      setProfile(updated);
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 3000);
+      const payload = {
+        ...formData,
+        consultationFee:
+          formData.consultationFee === '' || formData.consultationFee === null
+            ? null
+            : Number(formData.consultationFee),
+      };
+      const updated = await doctorService.updateProfile(payload);
+      setProfile((prev) => ({ ...prev, ...(updated || payload) }));
+      setToast({
+        type: 'success',
+        title: 'Profile Saved',
+        message: 'Your practitioner credentials and consultation availability have been updated.',
+      });
     } catch (err) {
-      console.error('Failed to update doctor profile:', err);
-      alert('Could not update profile: ' + (err.response?.data?.message || err.message));
+      setToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: err.response?.data?.message || 'Unable to save profile updates.',
+      });
     } finally {
       setSaving(false);
     }
   };
 
-  return (
-    <div style={{ maxWidth: '880px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Header */}
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          padding: '1.25rem 1.5rem',
-          borderRadius: '12px',
-          border: '1px solid #e2e8f0',
-        }}
-      >
-        <h1 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-          My Doctor Profile & Credentials
-        </h1>
-        <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#64748b' }}>
-          Manage your hospital practice credentials, consultation fees, duty availability, and biography.
-        </p>
+  if (loading) {
+    return (
+      <div>
+        <PageHeader title="Doctor Profile & Settings" subtitle="Manage your medical credentials, specialty bio, and availability." />
+        <DashboardSkeleton cards={2} />
       </div>
+    );
+  }
 
-      {saveSuccess && (
-        <div
-          style={{
-            padding: '0.85rem 1.25rem',
-            backgroundColor: '#f0fdf4',
-            border: '1px solid #bbf7d0',
-            borderRadius: '8px',
-            color: '#15803d',
-            fontSize: '0.85rem',
-            fontWeight: 600,
-          }}
-        >
-          ✓ Profile settings and credentials updated successfully.
+  if (error) {
+    return (
+      <div>
+        <PageHeader title="Doctor Profile & Settings" subtitle="Manage your medical credentials, specialty bio, and availability." />
+        <ErrorState message={error} onRetry={fetchProfile} />
+      </div>
+    );
+  }
+
+  const initials = (formData.fullName || profile?.fullName || 'DR')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
+
+  return (
+    <div>
+      <PageHeader
+        title="Doctor Profile & Settings"
+        subtitle="Update your practitioner biography, consultation fee, and active duty availability."
+      />
+
+      {toast && (
+        <div style={{ marginBottom: '1.25rem' }}>
+          <ToastBanner
+            type={toast.type}
+            title={toast.title}
+            message={toast.message}
+            onClose={() => setToast(null)}
+          />
         </div>
       )}
 
-      {error && (
-        <div style={{ padding: '0.85rem 1.25rem', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', color: '#dc2626', fontSize: '0.85rem' }}>
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <div style={{ padding: '3rem', textAlign: 'center', color: '#94a3b8' }}>
-          Loading profile...
-        </div>
-      ) : (
-        <form onSubmit={handleUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          {/* Identity Card (Read-Only) */}
-          <div
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '12px',
-              border: '1px solid #e2e8f0',
-              padding: '1.5rem',
-            }}
-          >
-            <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a', margin: '0 0 1rem' }}>
-              Practitioner Identity & Registration
-            </h2>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.25rem' }}>
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={profile?.fullName || ''}
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#334155', boxSizing: 'border-box' }}
-                />
+      <div className="ms-grid-asymmetric">
+        {/* Practitioner Edit Form */}
+        <Card title="Clinical Practice Details" subtitle="Changes reflect across patient booking and receptionist allocation directories.">
+          <form onSubmit={handleSubmit}>
+            <fieldset disabled={saving} style={{ border: 'none', padding: 0, margin: 0 }}>
+              <div className="ms-form-grid-2" style={{ marginBottom: '1rem' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="doc-prof-name" className="form-label">Full Name</label>
+                  <input
+                    id="doc-prof-name"
+                    type="text"
+                    className="form-input"
+                    required
+                    value={formData.fullName}
+                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                  />
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="doc-prof-phone" className="form-label">Contact Phone</label>
+                  <input
+                    id="doc-prof-phone"
+                    type="tel"
+                    className="form-input"
+                    value={formData.phoneNumber}
+                    onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+                  />
+                </div>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.25rem' }}>
-                  Official Email
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={profile?.email || ''}
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#334155', boxSizing: 'border-box' }}
-                />
+              <div className="ms-form-grid-2" style={{ marginBottom: '1rem' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="doc-prof-spec" className="form-label">Medical Specialization</label>
+                  <input
+                    id="doc-prof-spec"
+                    type="text"
+                    className="form-input"
+                    value={formData.specialization}
+                    onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
+                  />
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="doc-prof-qual" className="form-label">Qualifications & Degrees</label>
+                  <input
+                    id="doc-prof-qual"
+                    type="text"
+                    className="form-input"
+                    value={formData.qualification}
+                    onChange={(e) => setFormData({ ...formData, qualification: e.target.value })}
+                  />
+                </div>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.25rem' }}>
-                  License Registration Number
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={profile?.licenseNumber || ''}
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#334155', boxSizing: 'border-box', fontWeight: 700 }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.25rem' }}>
-                  Contact Phone
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={profile?.phoneNumber || 'Not provided'}
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', color: '#334155', boxSizing: 'border-box' }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Clinical Credentials & Availability (Editable) */}
-          <div
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '12px',
-              border: '1px solid #e2e8f0',
-              padding: '1.5rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem',
-            }}
-          >
-            <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-              Practice Settings & Availability
-            </h2>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                  Specialization *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.specialization}
-                  onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
-                  placeholder="e.g. Cardiology, General Medicine, Pediatrics"
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                  Qualifications & Degrees *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.qualification}
-                  onChange={(e) => setFormData({ ...formData, qualification: e.target.value })}
-                  placeholder="e.g. MBBS, MD, MRCP"
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                  Standard Consultation Fee ($)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="5"
-                  value={formData.consultationFee}
-                  onChange={(e) => setFormData({ ...formData, consultationFee: parseFloat(e.target.value) || 0 })}
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                  Duty Status
-                </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', height: '38px' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, color: formData.isAvailable ? '#15803d' : '#64748b' }}>
+              <div className="ms-form-grid-2" style={{ marginBottom: '1rem' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="doc-prof-fee" className="form-label">Consultation Fee (INR)</label>
+                  <input
+                    id="doc-prof-fee"
+                    type="number"
+                    min="0"
+                    step="50"
+                    className="form-input"
+                    value={formData.consultationFee}
+                    onChange={(e) => setFormData({ ...formData, consultationFee: e.target.value })}
+                  />
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <span className="form-label">Intake Availability</span>
+                  <label
+                    htmlFor="doc-prof-avail"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.65rem',
+                      padding: '0.6rem 0.85rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--border-color)',
+                      backgroundColor: formData.isAvailable ? '#F0FDFA' : 'var(--bg-subtle)',
+                      cursor: 'pointer',
+                      fontSize: '0.88rem',
+                      fontWeight: 600,
+                      color: 'var(--text-main)',
+                    }}
+                  >
                     <input
-                      type="radio"
-                      name="isAvailable"
-                      checked={formData.isAvailable === true}
-                      onChange={() => setFormData({ ...formData, isAvailable: true })}
+                      id="doc-prof-avail"
+                      type="checkbox"
+                      checked={Boolean(formData.isAvailable)}
+                      onChange={(e) => setFormData({ ...formData, isAvailable: e.target.checked })}
                     />
-                    Available / On Duty
-                  </label>
-
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, color: !formData.isAvailable ? '#dc2626' : '#64748b' }}>
-                    <input
-                      type="radio"
-                      name="isAvailable"
-                      checked={formData.isAvailable === false}
-                      onChange={() => setFormData({ ...formData, isAvailable: false })}
-                    />
-                    Off Duty / Unavailable
+                    {formData.isAvailable ? 'Available for Appointments' : 'Currently Unavailable'}
                   </label>
                 </div>
               </div>
+
+              <div className="form-group">
+                <label htmlFor="doc-prof-bio" className="form-label">
+                  Practitioner Biography & Clinical Focus
+                </label>
+                <textarea
+                  id="doc-prof-bio"
+                  rows="4"
+                  className="form-textarea"
+                  value={formData.biography}
+                  onChange={(e) => setFormData({ ...formData, biography: e.target.value })}
+                  placeholder="Brief summary of clinical background, specialized procedures, and patient care approach..."
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+                <Button type="submit" variant="primary" loading={saving}>
+                  Save Profile Changes
+                </Button>
+              </div>
+            </fieldset>
+          </form>
+        </Card>
+
+        {/* Credential & Summary Card */}
+        <Card>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', paddingBottom: '1.25rem', borderBottom: '1px solid var(--border-light)' }}>
+            <div
+              style={{
+                width: '72px',
+                height: '72px',
+                borderRadius: 'var(--radius-full)',
+                background: 'linear-gradient(135deg, var(--navy-900) 0%, var(--primary-700) 100%)',
+                color: '#FFFFFF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.35rem',
+                fontWeight: 800,
+                marginBottom: '0.85rem',
+              }}
+            >
+              {initials}
+            </div>
+            <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-main)' }}>
+              {formData.fullName || 'Practitioner'}
+            </h3>
+            <p style={{ margin: '0.2rem 0 0.65rem', fontSize: '0.85rem', color: 'var(--primary-700)', fontWeight: 600 }}>
+              {formData.specialization || 'Medical Practitioner'}
+            </p>
+            <StatusBadge status={formData.isAvailable ? 'ACTIVE' : 'INACTIVE'} />
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', paddingTop: '1.25rem', fontSize: '0.85rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <UserIcon size={14} /> Account Email
+              </span>
+              <span style={{ fontWeight: 600, color: 'var(--text-main)', wordBreak: 'break-all', textAlign: 'right' }}>
+                {profile?.email || 'Not set'}
+              </span>
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                Practitioner Biography & Clinical Focus
-              </label>
-              <textarea
-                rows="3"
-                value={formData.biography}
-                onChange={(e) => setFormData({ ...formData, biography: e.target.value })}
-                placeholder="Brief summary of clinical background, areas of clinical interest, and patient care philosophy..."
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box' }}
-              />
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <ShieldCheckIcon size={14} /> Medical License
+              </span>
+              <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                {profile?.licenseNumber || 'Verified on file'}
+              </span>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
-              <button
-                type="submit"
-                disabled={saving}
-                style={{
-                  padding: '0.55rem 1.5rem',
-                  backgroundColor: '#0d9488',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  cursor: saving ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {saving ? 'Saving...' : 'Save Profile Changes'}
-              </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <span style={{ color: 'var(--text-muted)' }}>Consultation Fee</span>
+              <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>
+                {formData.consultationFee !== '' && formData.consultationFee !== null
+                  ? formatCurrency(formData.consultationFee)
+                  : 'Standard'}
+              </span>
             </div>
           </div>
-        </form>
-      )}
+        </Card>
+      </div>
     </div>
   );
 };
 
 export default DoctorProfilePage;
-

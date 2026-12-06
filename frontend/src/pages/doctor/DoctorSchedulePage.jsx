@@ -1,24 +1,33 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import doctorService from '../../services/doctorService';
+import { doctorService } from '../../services/doctorService';
+import PageHeader from '../../components/common/PageHeader';
+import StatCard from '../../components/common/StatCard';
+import Card from '../../components/common/Card';
+import Button from '../../components/common/Button';
+import StatusBadge from '../../components/common/StatusBadge';
+import Modal from '../../components/common/Modal';
+import EmptyState from '../../components/common/EmptyState';
+import ErrorState from '../../components/common/ErrorState';
+import { DashboardSkeleton } from '../../components/common/SkeletonLoader';
+import { HorizontalBreakdownChart } from '../../components/common/DataChart';
+import { CalendarIcon, ClockIcon, CheckCircleIcon, RefreshIcon } from '../../components/common/Icons';
+import { toLocalDateString, shiftLocalDate, formatDate, formatTime } from '../../utils/formatters';
 
-export const DoctorSchedulePage = () => {
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
+const DoctorSchedulePage = () => {
+  const [selectedDate, setSelectedDate] = useState(() => toLocalDateString());
   const [schedule, setSchedule] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // Selected appointment details modal
+  const [error, setError] = useState('');
   const [selectedAppt, setSelectedAppt] = useState(null);
 
   const fetchSchedule = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setError('');
     try {
       const data = await doctorService.getSchedule(selectedDate);
-      setSchedule(data);
+      setSchedule(data || null);
     } catch (err) {
-      console.error('Failed to load doctor practice schedule:', err);
-      setError('Could not retrieve schedule for this date.');
+      setError(err.response?.data?.message || 'Unable to load your daily schedule.');
     } finally {
       setLoading(false);
     }
@@ -28,392 +37,304 @@ export const DoctorSchedulePage = () => {
     fetchSchedule();
   }, [fetchSchedule]);
 
-  const handlePrevDay = () => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() - 1);
-    setSelectedDate(d.toISOString().split('T')[0]);
-  };
+  const totalSlots = schedule?.totalSlots ?? 0;
+  const bookedSlots = schedule?.bookedSlots ?? 0;
+  const availableSlots = schedule?.availableSlots ?? 0;
+  const bookedAppointments = Array.isArray(schedule?.bookedAppointments)
+    ? schedule.bookedAppointments
+    : [];
+  const openSlotTimes = Array.isArray(schedule?.openSlotTimes) ? schedule.openSlotTimes : [];
 
-  const handleNextDay = () => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() + 1);
-    setSelectedDate(d.toISOString().split('T')[0]);
-  };
-
-  const handleToday = () => {
-    setSelectedDate(new Date().toISOString().split('T')[0]);
-  };
-
-  const formatDisplayDate = (dateStr) => {
-    try {
-      const d = new Date(dateStr + 'T00:00:00');
-      return d.toLocaleDateString('en-US', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      });
-    } catch {
-      return dateStr;
-    }
-  };
-
-  const formatTime = (isoString) => {
-    if (!isoString) return '--:--';
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
-    } catch {
-      return isoString;
-    }
-  };
+  const todayStr = toLocalDateString();
 
   return (
-    <div style={{ maxWidth: '1440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Page Header */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-          backgroundColor: '#ffffff',
-          padding: '1.25rem 1.5rem',
-          borderRadius: '12px',
-          border: '1px solid #e2e8f0',
-        }}
-      >
-        <div>
-          <h1 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-            My Practice Schedule
-          </h1>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#64748b' }}>
-            Daily consultation roster, booked sessions, and open time slots.
-          </p>
-        </div>
+    <div>
+      <PageHeader
+        title="Schedule & Availability"
+        subtitle={`Review appointment slots and daily clinical capacity for ${formatDate(selectedDate, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}.`}
+        actions={
+          <Button variant="secondary" size="sm" onClick={fetchSchedule} disabled={loading}>
+            <RefreshIcon size={15} />
+            Refresh
+          </Button>
+        }
+      />
 
-        {/* Date Navigator Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <button
-            type="button"
-            onClick={handlePrevDay}
-            style={{
-              padding: '0.45rem 0.75rem',
-              backgroundColor: '#ffffff',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              fontSize: '0.85rem',
-              cursor: 'pointer',
-            }}
-          >
-            ← Prev
-          </button>
-          <button
-            type="button"
-            onClick={handleToday}
-            style={{
-              padding: '0.45rem 0.85rem',
-              backgroundColor: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              color: '#334155',
-              cursor: 'pointer',
-            }}
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            onClick={handleNextDay}
-            style={{
-              padding: '0.45rem 0.75rem',
-              backgroundColor: '#ffffff',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              fontSize: '0.85rem',
-              cursor: 'pointer',
-            }}
-          >
-            Next →
-          </button>
-
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            style={{
-              height: '36px',
-              padding: '0 0.65rem',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              fontSize: '0.85rem',
-              color: '#0f172a',
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Date Banner & Roster Stats */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '1rem',
-        }}
-      >
+      {/* Date Navigation Bar */}
+      <Card style={{ marginBottom: '1.25rem' }}>
         <div
           style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #e2e8f0',
-            padding: '1.25rem',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-          }}
-        >
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Selected Date</div>
-          <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', marginTop: '0.25rem' }}>
-            {formatDisplayDate(selectedDate)}
-          </div>
-        </div>
-
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #e2e8f0',
-            padding: '1.25rem',
-          }}
-        >
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Total Capacity</div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0f172a', marginTop: '0.2rem' }}>
-            {loading ? '--' : schedule?.totalSlots ?? 16}
-          </div>
-          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Standard 30-min windows</div>
-        </div>
-
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #e2e8f0',
-            padding: '1.25rem',
-          }}
-        >
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#1d4ed8', textTransform: 'uppercase' }}>Booked Consultations</div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#1d4ed8', marginTop: '0.2rem' }}>
-            {loading ? '--' : schedule?.bookedSlots ?? 0}
-          </div>
-          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Occupied consultation times</div>
-        </div>
-
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            border: '1px solid #e2e8f0',
-            padding: '1.25rem',
-          }}
-        >
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#15803d', textTransform: 'uppercase' }}>Open Available Slots</div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#15803d', marginTop: '0.2rem' }}>
-            {loading ? '--' : schedule?.availableSlots ?? 0}
-          </div>
-          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Ready for booking</div>
-        </div>
-      </div>
-
-      {/* Booked Consultations Timeline */}
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '12px',
-          border: '1px solid #e2e8f0',
-          padding: '1.5rem',
-        }}
-      >
-        <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a', margin: '0 0 1rem' }}>
-          Consultation Roster for {formatDisplayDate(selectedDate)}
-        </h2>
-
-        {loading ? (
-          <div style={{ padding: '3rem', textAlign: 'center', color: '#94a3b8' }}>
-            Loading consultation schedule...
-          </div>
-        ) : error ? (
-          <div style={{ padding: '2rem', textAlign: 'center', color: '#dc2626' }}>{error}</div>
-        ) : !schedule?.bookedAppointments || schedule.bookedAppointments.length === 0 ? (
-          <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>
-            No appointments booked for this date. All consultation windows are available.
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {schedule.bookedAppointments.map((appt) => (
-              <div
-                key={appt.id}
-                style={{
-                  padding: '1rem',
-                  borderRadius: '10px',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: '#f8fafc',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '1rem',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <div
-                    style={{
-                      padding: '0.45rem 0.75rem',
-                      backgroundColor: '#eff6ff',
-                      borderRadius: '8px',
-                      fontWeight: 800,
-                      color: '#1d4ed8',
-                      fontSize: '0.85rem',
-                      minWidth: '85px',
-                      textAlign: 'center',
-                    }}
-                  >
-                    {formatTime(appt.scheduledStartTime)}
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.925rem' }}>
-                      {appt.patientName} <span style={{ fontSize: '0.75rem', color: '#64748b' }}>({appt.patientCode})</span>
-                    </div>
-                    <div style={{ fontSize: '0.775rem', color: '#64748b', marginTop: '0.15rem' }}>
-                      Reason: {appt.reasonForVisit || 'Regular consultation'}
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <span
-                    style={{
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      padding: '2px 8px',
-                      borderRadius: '4px',
-                      backgroundColor: '#e0f2fe',
-                      color: '#0369a1',
-                    }}
-                  >
-                    {appt.status}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAppt(appt)}
-                    style={{
-                      padding: '0.35rem 0.75rem',
-                      backgroundColor: '#ffffff',
-                      border: '1px solid #cbd5e1',
-                      borderRadius: '6px',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    View Details
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Open Time Slots Grid */}
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '12px',
-          border: '1px solid #e2e8f0',
-          padding: '1.5rem',
-        }}
-      >
-        <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.5rem' }}>
-          Available Open Windows
-        </h2>
-        <p style={{ margin: '0 0 1rem', fontSize: '0.8rem', color: '#64748b' }}>
-          Times available for patient intake and scheduling:
-        </p>
-
-        {!schedule?.openSlotTimes || schedule.openSlotTimes.length === 0 ? (
-          <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>
-            No open slots available on this day.
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
-            {schedule.openSlotTimes.map((slot, idx) => (
-              <div
-                key={idx}
-                style={{
-                  padding: '0.6rem 1rem',
-                  borderRadius: '8px',
-                  backgroundColor: '#f0fdf4',
-                  border: '1px solid #bbf7d0',
-                  color: '#15803d',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                }}
-              >
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e' }} />
-                {slot}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Appointment Modal */}
-      {selectedAppt && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.65)',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 100,
-            padding: '1rem',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
           }}
         >
-          <div style={{ backgroundColor: '#ffffff', borderRadius: '12px', maxWidth: '480px', width: '100%', padding: '1.5rem' }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: '0 0 1rem' }}>
-              Appointment {selectedAppt.appointmentNumber}
-            </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.85rem' }}>
-              <div><strong>Patient:</strong> {selectedAppt.patientName} ({selectedAppt.patientCode})</div>
-              <div><strong>Time:</strong> {formatTime(selectedAppt.scheduledStartTime)} - {formatTime(selectedAppt.scheduledEndTime)}</div>
-              <div><strong>Status:</strong> {selectedAppt.status}</div>
-              <div><strong>Reason:</strong> {selectedAppt.reasonForVisit || 'General Visit'}</div>
-            </div>
-            <div style={{ marginTop: '1.5rem', textAlign: 'right' }}>
-              <button
-                type="button"
-                onClick={() => setSelectedAppt(null)}
-                style={{ padding: '0.45rem 1rem', backgroundColor: '#0d9488', color: '#ffffff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedDate((d) => shiftLocalDate(d, -1))}
+            >
+              Previous Day
+            </Button>
+            <Button
+              variant={selectedDate === todayStr ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => setSelectedDate(todayStr)}
+            >
+              Today
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedDate((d) => shiftLocalDate(d, 1))}
+            >
+              Next Day
+            </Button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <label
+              htmlFor="doctor-schedule-date"
+              style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}
+            >
+              Jump to date:
+            </label>
+            <input
+              id="doctor-schedule-date"
+              type="date"
+              className="form-input"
+              value={selectedDate}
+              onChange={(e) => {
+                if (e.target.value) setSelectedDate(e.target.value);
+              }}
+              style={{ width: 'auto' }}
+            />
+          </div>
+        </div>
+      </Card>
+
+      {loading ? (
+        <DashboardSkeleton cards={3} />
+      ) : error ? (
+        <ErrorState message={error} onRetry={fetchSchedule} />
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          {/* Daily KPI Summary */}
+          <div className="ms-kpi-grid" style={{ marginBottom: 0 }}>
+            <StatCard
+              title="Total Schedule Windows"
+              value={totalSlots}
+              subtitle="Configured consultation blocks"
+              icon={<CalendarIcon size={20} />}
+              tone="navy"
+            />
+            <StatCard
+              title="Booked Consultations"
+              value={bookedSlots}
+              subtitle="Scheduled patient visits"
+              icon={<ClockIcon size={20} />}
+              tone="warning"
+            />
+            <StatCard
+              title="Open Slot Windows"
+              value={availableSlots}
+              subtitle="Ready for intake allocation"
+              icon={<CheckCircleIcon size={20} />}
+              tone="teal"
+            />
+          </div>
+
+          {/* Capacity & Booked Sessions Split */}
+          <div className="ms-grid-asymmetric">
+            {/* Booked Appointments */}
+            <Card
+              title="Booked Consultations"
+              subtitle={`${bookedAppointments.length} appointment${bookedAppointments.length === 1 ? '' : 's'} scheduled for ${formatDate(selectedDate)}`}
+              noPadding
+            >
+              {bookedAppointments.length === 0 ? (
+                <EmptyState
+                  icon={<CalendarIcon size={24} />}
+                  title="No booked visits on this date"
+                  description="Your calendar has no scheduled patient appointments for this day."
+                />
+              ) : (
+                <div style={{ divideY: '1px solid var(--border-light)' }}>
+                  {bookedAppointments.map((appt, index) => (
+                    <div
+                      key={appt.id || index}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '1rem',
+                        flexWrap: 'wrap',
+                        padding: '1rem 1.25rem',
+                        borderBottom:
+                          index < bookedAppointments.length - 1
+                            ? '1px solid var(--border-light)'
+                            : 'none',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                        <div
+                          style={{
+                            minWidth: '88px',
+                            padding: '0.45rem 0.7rem',
+                            borderRadius: 'var(--radius-md)',
+                            backgroundColor: '#F0FDFA',
+                            border: '1px solid #CCFBF1',
+                            textAlign: 'center',
+                            fontWeight: 700,
+                            fontSize: '0.82rem',
+                            color: 'var(--primary-800)',
+                          }}
+                        >
+                          {formatTime(appt.scheduledStartTime)}
+                        </div>
+                        <div>
+                          <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.92rem' }}>
+                            {appt.patientName || 'Patient'}
+                            {appt.patientCode && (
+                              <span style={{ fontWeight: 500, color: 'var(--text-muted)', fontSize: '0.8rem', marginLeft: '0.4rem' }}>
+                                ({appt.patientCode})
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                            {appt.reasonForVisit || 'General Clinical Consultation'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                        <StatusBadge status={appt.status} />
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setSelectedAppt(appt)}
+                        >
+                          View Details
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {/* Right column: Daily Slot Utilization Chart + Open Slots */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <Card title="Daily Slot Utilization" subtitle="Booked vs open consultation windows">
+                <HorizontalBreakdownChart
+                  items={[
+                    { label: 'Booked Visits', count: bookedSlots, color: '#D97706' },
+                    { label: 'Open Windows', count: availableSlots, color: '#0D9488' },
+                  ]}
+                  total={totalSlots || undefined}
+                />
+              </Card>
+
+              <Card
+                title="Available Open Windows"
+                subtitle="Unbooked time slots eligible for patient allocation"
               >
-                Close
-              </button>
+                {openSlotTimes.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                    No open time slots remain for this date.
+                  </p>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    {openSlotTimes.map((slot, idx) => (
+                      <span
+                        key={idx}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.4rem',
+                          padding: '0.45rem 0.85rem',
+                          borderRadius: 'var(--radius-md)',
+                          backgroundColor: '#ECFDF5',
+                          border: '1px solid #A7F3D0',
+                          color: '#047857',
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: '6px',
+                            height: '6px',
+                            borderRadius: '50%',
+                            backgroundColor: '#10B981',
+                          }}
+                        />
+                        {slot}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </Card>
             </div>
           </div>
         </div>
       )}
+
+      {/* Appointment Details Modal */}
+      <Modal
+        isOpen={Boolean(selectedAppt)}
+        onClose={() => setSelectedAppt(null)}
+        title={`Appointment ${selectedAppt?.appointmentNumber || ''}`}
+        subtitle={selectedAppt?.patientName || 'Patient Visit'}
+        size="sm"
+        footer={
+          <Button variant="primary" size="sm" onClick={() => setSelectedAppt(null)}>
+            Close
+          </Button>
+        }
+      >
+        {selectedAppt && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.88rem' }}>
+            <div>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Patient: </span>
+              <strong style={{ color: 'var(--text-main)' }}>
+                {selectedAppt.patientName} {selectedAppt.patientCode ? `(${selectedAppt.patientCode})` : ''}
+              </strong>
+            </div>
+            <div>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Time Window: </span>
+              <strong style={{ color: 'var(--text-main)' }}>
+                {formatTime(selectedAppt.scheduledStartTime)}
+                {selectedAppt.scheduledEndTime ? ` – ${formatTime(selectedAppt.scheduledEndTime)}` : ''}
+              </strong>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Status: </span>
+              <StatusBadge status={selectedAppt.status} />
+            </div>
+            <div
+              style={{
+                padding: '0.75rem',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'var(--bg-subtle)',
+                border: '1px solid var(--border-light)',
+              }}
+            >
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                Reason for Visit
+              </div>
+              <div style={{ color: 'var(--text-main)' }}>
+                {selectedAppt.reasonForVisit || 'General Visit'}
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };
 
 export default DoctorSchedulePage;
-

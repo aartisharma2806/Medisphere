@@ -1,20 +1,29 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import doctorService from '../../services/doctorService';
+import { doctorService } from '../../services/doctorService';
+import PageHeader from '../../components/common/PageHeader';
+import Card from '../../components/common/Card';
+import Button from '../../components/common/Button';
+import StatusBadge from '../../components/common/StatusBadge';
+import EmptyState from '../../components/common/EmptyState';
+import ErrorState from '../../components/common/ErrorState';
+import { TableSkeleton } from '../../components/common/SkeletonLoader';
+import { BellIcon, RefreshIcon, AlertTriangleIcon, CheckCircleIcon } from '../../components/common/Icons';
+import { formatDateTime } from '../../utils/formatters';
 
-export const DoctorNotificationsPage = () => {
+const DoctorNotificationsPage = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState('ALL');
 
   const fetchNotifications = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setError('');
     try {
       const data = await doctorService.getNotifications();
-      setNotifications(data || []);
+      setNotifications(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error('Failed to load notifications:', err);
-      setError('Could not fetch notifications.');
+      setError(err.response?.data?.message || 'Unable to load clinical notifications.');
     } finally {
       setLoading(false);
     }
@@ -24,128 +33,159 @@ export const DoctorNotificationsPage = () => {
     fetchNotifications();
   }, [fetchNotifications]);
 
-  const getSeverityStyle = (sev) => {
-    switch (sev?.toUpperCase()) {
-      case 'WARNING':
-        return { bg: '#fffbeb', border: '#fef08a', color: '#b45309', iconColor: '#d97706' };
-      case 'DANGER':
-        return { bg: '#fef2f2', border: '#fecaca', color: '#b91c1c', iconColor: '#dc2626' };
-      case 'SUCCESS':
-        return { bg: '#f0fdf4', border: '#bbf7d0', color: '#15803d', iconColor: '#16a34a' };
-      default:
-        return { bg: '#f0fdfa', border: '#ccfbf1', color: '#0f766e', iconColor: '#0d9488' };
+  const urgentCount = notifications.filter((n) =>
+    ['URGENT', 'CRITICAL', 'DANGER', 'WARNING'].includes((n.severity || '').toUpperCase())
+  ).length;
+
+  const filtered = notifications.filter((n) => {
+    const sev = (n.severity || '').toUpperCase();
+    if (filter === 'URGENT') {
+      return ['URGENT', 'CRITICAL', 'DANGER', 'WARNING'].includes(sev);
     }
+    if (filter === 'UPDATES') {
+      return !['URGENT', 'CRITICAL', 'DANGER', 'WARNING'].includes(sev);
+    }
+    return true;
+  });
+
+  const getSeverityBadgeStyle = (severity) => {
+    const sev = (severity || '').toUpperCase();
+    if (['URGENT', 'CRITICAL', 'DANGER'].includes(sev)) {
+      return { bg: '#FEF2F2', border: '#FECACA', iconColor: '#DC2626', icon: <AlertTriangleIcon size={18} /> };
+    }
+    if (sev === 'WARNING') {
+      return { bg: '#FFFBEB', border: '#FDE68A', iconColor: '#D97706', icon: <AlertTriangleIcon size={18} /> };
+    }
+    if (sev === 'SUCCESS' || sev === 'COMPLETED') {
+      return { bg: '#ECFDF5', border: '#A7F3D0', iconColor: '#059669', icon: <CheckCircleIcon size={18} /> };
+    }
+    return { bg: '#F0FDFA', border: '#CCFBF1', iconColor: '#0D9488', icon: <BellIcon size={18} /> };
   };
 
   return (
-    <div style={{ maxWidth: '1440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-          backgroundColor: '#ffffff',
-          padding: '1.25rem 1.5rem',
-          borderRadius: '12px',
-          border: '1px solid #e2e8f0',
-        }}
-      >
-        <div>
-          <h1 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-            Clinical Notifications Center
-          </h1>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#64748b' }}>
-            Direct operational alerts: appointment schedules, patient waiting room queues, and ready lab results.
-          </p>
-        </div>
+    <div>
+      <PageHeader
+        title="Clinical Notifications"
+        subtitle="Stay updated on urgent patient intake alerts, laboratory completions, and schedule updates."
+        actions={
+          <Button variant="secondary" size="sm" onClick={fetchNotifications} disabled={loading}>
+            <RefreshIcon size={15} />
+            Refresh
+          </Button>
+        }
+      />
 
+      {/* Filter Tabs */}
+      <div className="ms-tabs">
         <button
           type="button"
-          onClick={fetchNotifications}
-          style={{
-            padding: '0.45rem 0.85rem',
-            backgroundColor: '#0d9488',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: '8px',
-            fontSize: '0.8rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
+          className={`ms-tab ${filter === 'ALL' ? 'active' : ''}`}
+          onClick={() => setFilter('ALL')}
         >
-          Refresh Alerts
+          All Alerts
+          <span className="ms-tab-count">{notifications.length}</span>
+        </button>
+        <button
+          type="button"
+          className={`ms-tab ${filter === 'URGENT' ? 'active' : ''}`}
+          onClick={() => setFilter('URGENT')}
+        >
+          Urgent & Warnings
+          <span className="ms-tab-count">{urgentCount}</span>
+        </button>
+        <button
+          type="button"
+          className={`ms-tab ${filter === 'UPDATES' ? 'active' : ''}`}
+          onClick={() => setFilter('UPDATES')}
+        >
+          General Updates
+          <span className="ms-tab-count">{notifications.length - urgentCount}</span>
         </button>
       </div>
 
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '12px',
-          border: '1px solid #e2e8f0',
-          padding: '1.5rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-        }}
-      >
+      <Card noPadding>
         {loading ? (
-          <div style={{ padding: '3rem', textAlign: 'center', color: '#94a3b8' }}>
-            Loading clinical alerts...
+          <div style={{ padding: '1.25rem' }}>
+            <TableSkeleton rows={4} cols={2} />
           </div>
         ) : error ? (
-          <div style={{ padding: '2rem', textAlign: 'center', color: '#dc2626' }}>{error}</div>
-        ) : notifications.length === 0 ? (
-          <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>
-            No active notifications at this time. All schedules and diagnostics are up to date.
+          <div style={{ padding: '1.5rem' }}>
+            <ErrorState message={error} onRetry={fetchNotifications} />
           </div>
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            icon={<BellIcon size={26} />}
+            title="All caught up"
+            description={
+              filter === 'ALL'
+                ? 'You have no clinical alerts or system notifications at this time.'
+                : 'No notifications match the selected category.'
+            }
+            action={
+              filter !== 'ALL' ? (
+                <Button variant="secondary" size="sm" onClick={() => setFilter('ALL')}>
+                  Show All Alerts
+                </Button>
+              ) : null
+            }
+          />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            {notifications.map((n) => {
-              const sev = getSeverityStyle(n.severity);
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {filtered.map((item, idx) => {
+              const style = getSeverityBadgeStyle(item.severity);
               return (
                 <div
-                  key={n.id}
+                  key={item.id || idx}
                   style={{
-                    padding: '1rem 1.25rem',
-                    borderRadius: '10px',
-                    backgroundColor: sev.bg,
-                    border: `1px solid ${sev.border}`,
                     display: 'flex',
                     alignItems: 'flex-start',
                     gap: '1rem',
+                    padding: '1.15rem 1.35rem',
+                    borderBottom: idx < filtered.length - 1 ? '1px solid var(--border-light)' : 'none',
                   }}
                 >
                   <div
                     style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '8px',
-                      backgroundColor: '#ffffff',
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: style.bg,
+                      border: `1px solid ${style.border}`,
+                      color: style.iconColor,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: sev.iconColor,
                       flexShrink: 0,
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                      marginTop: '0.1rem',
                     }}
                   >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                    </svg>
+                    {style.icon}
                   </div>
 
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <h3 style={{ fontSize: '0.925rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-                        {n.title}
-                      </h3>
-                      <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                        {new Date(n.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.75rem',
+                        flexWrap: 'wrap',
+                        marginBottom: '0.3rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <h3 style={{ margin: 0, fontSize: '0.94rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                          {item.title || 'Clinical Notice'}
+                        </h3>
+                        {item.severity && <StatusBadge status={item.severity} />}
+                      </div>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                        {formatDateTime(item.timestamp)}
                       </span>
                     </div>
-                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.825rem', color: '#334155', lineHeight: 1.4 }}>
-                      {n.message}
+
+                    <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                      {item.message}
                     </p>
                   </div>
                 </div>
@@ -153,10 +193,9 @@ export const DoctorNotificationsPage = () => {
             })}
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 };
 
 export default DoctorNotificationsPage;
-
